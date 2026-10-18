@@ -2,6 +2,17 @@
 
 All notable changes to Aroli will be documented in this file.
 
+## [1.6] - 2026-10-18
+
+### 📱 Compatibility & Features
+
+- **Expanded Device Support**: Lowered minimum SDK from 29 to 24 (Android 7.0)
+  - App now installs and runs on older devices like Samsung Galaxy A5
+  - All Media3, DataStore, and Compose dependencies remain compatible
+  - Runtime SDK checks ensure safe API usage across versions
+
+---
+
 ## [1.5] - 2026-10-10
 
 ### 🔒 Security & Infrastructure
