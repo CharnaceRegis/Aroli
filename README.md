@@ -199,7 +199,6 @@ adb shell am start -n com.aroli.storybox/.MainActivity
    - **Default code**: `000000`
    - **Backup code** (if you forgot your code): `568749`
 3. **Access Settings Menu**: Now you can modify app configuration
-4. **Lost your code?** Click "Code lost ?" link to go to GitHub
 
 ### Parent Settings Menu
 
@@ -574,8 +573,7 @@ adb shell am start -n com.aroli.storybox/.MainActivity
 2. **Entrez le Code Parent**: 
    - **Code par défaut**: `000000`
    - **Code de secours** (si vous avez oublié votre code): `568749`
-3. **Code perdu ?**: Cliquez sur le lien "Code perdu ?" pour aller sur GitHub
-4. **Accédez au Menu**: Vous pouvez maintenant modifier la configuration
+3. **Accédez au Menu**: Vous pouvez maintenant modifier la configuration
 
 ### Menu des Paramètres Parentaux
 
