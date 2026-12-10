@@ -1,7 +1,17 @@
 package com.aroli.storybox.ui
 
-import androidx.compose.material3.RadioButton
-import androidx.compose.foundation.clickable
+import android.app.Activity
+import android.content.pm.ActivityInfo
+import android.net.Uri
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.FilterChip
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import com.aroli.storybox.data.PODCAST_SOURCES
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -40,6 +50,7 @@ import com.aroli.storybox.data.normalizeContentUrl
 import com.aroli.storybox.util.VersionInfo
 
 /** "Parent Settings" screen (PIN-gated): mode, folder, AI/age/language filters, code, quit. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ParentSettingsScreen(
     mode: ContentMode,
@@ -73,6 +84,8 @@ fun ParentSettingsScreen(
     onCheckUpdates: () -> Unit,
     podcastsEnabled: Boolean,
     onPodcastsEnabledChange: (Boolean) -> Unit,
+    hiddenPodcasts: Set<String>,
+    onPodcastShownChange: (String, Boolean) -> Unit,
 ) {
     var showChangeCodeDialog by remember { mutableStateOf(false) }
     var contentUrlText by remember(contentUrl) { mutableStateOf(contentUrl) }
@@ -81,14 +94,24 @@ fun ParentSettingsScreen(
     var nightModeStartText by remember(nightModeStart) { mutableStateOf(nightModeStart) }
     var nightModeEndText by remember(nightModeEnd) { mutableStateOf(nightModeEnd) }
 
+    var showPodcasts by remember { mutableStateOf(false) }
+
+    // Le menu parent s'affiche en portrait ; le reste de l'appli reprend son orientation à la fermeture
+    val activity = LocalContext.current as? Activity
+    DisposableEffect(activity) {
+        val previous = activity?.requestedOrientation
+        activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        onDispose { previous?.let { activity.requestedOrientation = it } }
+    }
+
     // Note: AI story filtering is now managed in the Story Manager web tool
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         // Header with title and close button
         Row(
@@ -109,8 +132,8 @@ fun ParentSettingsScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 // Mode toggle at the top
                 Row(
@@ -138,9 +161,9 @@ fun ParentSettingsScreen(
                     }
                     if (folderUri != null) {
                         Text(
-                            text = "📁 $folderUri",
+                            // "content://…/tree/primary%3ADocuments%2Faroli" -> "Documents/aroli"
+                            text = "📁 ${Uri.decode(folderUri).substringAfterLast(':')}",
                             style = MaterialTheme.typography.bodySmall,
-                            fontSize = 11.sp,
                             modifier = Modifier.padding(horizontal = 8.dp),
                         )
                     }
@@ -182,19 +205,42 @@ fun ParentSettingsScreen(
             }
         }
 
-        // Podcasts - streamed from Radio France, off by default
+        // Podcasts - streamed from fixed feeds, off by default
         Card(
             modifier = Modifier.fillMaxWidth(),
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(16.dp),
+                    .padding(horizontal = 12.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Children's podcasts (Radio France)", style = MaterialTheme.typography.bodyMedium)
+                Text("Children's podcasts", style = MaterialTheme.typography.bodyMedium)
                 Switch(checked = podcastsEnabled, onCheckedChange = onPodcastsEnabledChange)
+            }
+            if (podcastsEnabled) {
+                TextButton(onClick = { showPodcasts = !showPodcasts }, modifier = Modifier.padding(horizontal = 4.dp)) {
+                    val shownCount = PODCAST_SOURCES.count { it.id !in hiddenPodcasts }
+                    Text("Shows: $shownCount/${PODCAST_SOURCES.size} ${if (showPodcasts) "▲" else "▼"}")
+                }
+            }
+            if (podcastsEnabled && showPodcasts) {
+                PODCAST_SOURCES.forEach { source ->
+                    val shown = source.id !in hiddenPodcasts
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .toggleable(value = shown, role = Role.Checkbox) { onPodcastShownChange(source.id, it) }
+                            .heightIn(min = 48.dp)
+                            .padding(horizontal = 12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(source.name, style = MaterialTheme.typography.bodyMedium)
+                        Checkbox(checked = shown, onCheckedChange = null)
+                    }
+                }
             }
         }
 
@@ -205,49 +251,11 @@ fun ParentSettingsScreen(
                 sleepTimeoutText = text.filter(Char::isDigit).take(3)
                 onSleepTimeoutChange(sleepTimeoutText.toIntOrNull() ?: 10)
             },
-            label = { Text("Auto-Sleep Timeout (minutes)") },
+            label = { Text("Auto-sleep after (minutes)") },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
-        Text(
-            "Device enters sleep mode after this period of inactivity",
-            style = MaterialTheme.typography.bodySmall,
-            fontSize = 9.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 8.dp),
-        )
-
-        // Battery Display Configuration
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Checkbox(checked = showBatteryPercentage, onCheckedChange = onShowBatteryPercentageChange)
-                    Text(
-                        "Show Battery Percentage",
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                }
-                Text(
-                    "Display the battery percentage next to the battery icon",
-                    style = MaterialTheme.typography.bodySmall,
-                    fontSize = 9.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 8.dp),
-                )
-            }
-        }
-
         // Maximum Volume Limit - caps playback loudness regardless of the device's hardware volume buttons
         Card(
             modifier = Modifier.fillMaxWidth(),
@@ -255,8 +263,8 @@ fun ParentSettingsScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Text(
                     "Maximum Volume: $maxVolumePercent%",
@@ -269,43 +277,27 @@ fun ParentSettingsScreen(
                     steps = 17,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Text(
-                    "Limits how loud stories can play, to help protect children's hearing",
-                    style = MaterialTheme.typography.bodySmall,
-                    fontSize = 9.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 8.dp),
-                )
             }
         }
 
-        // Time Display Configuration
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
+        // Display options
+        Card(modifier = Modifier.fillMaxWidth()) {
+            listOf(
+                Triple("Show battery percentage", showBatteryPercentage, onShowBatteryPercentageChange),
+                Triple("Show current time", showTimeDisplay, onShowTimeDisplayChange),
+            ).forEach { (label, checked, onChange) ->
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .toggleable(value = checked, role = Role.Checkbox, onValueChange = onChange)
+                        .heightIn(min = 48.dp)
+                        .padding(horizontal = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Checkbox(checked = showTimeDisplay, onCheckedChange = onShowTimeDisplayChange)
-                    Text(
-                        "Show Time Display",
-                        style = MaterialTheme.typography.bodySmall,
-                    )
+                    Text(label, style = MaterialTheme.typography.bodyMedium)
+                    Checkbox(checked = checked, onCheckedChange = null)
                 }
-                Text(
-                    "Display the current time at the top center of the screen",
-                    style = MaterialTheme.typography.bodySmall,
-                    fontSize = 9.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 8.dp),
-                )
             }
         }
 
@@ -316,23 +308,20 @@ fun ParentSettingsScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(16.dp),
+                    .padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                Text("Daily listening time", style = MaterialTheme.typography.bodySmall)
                 Text(
-                    "Listened today: $listenedMinutes min. When time is up, the current story gets 5 more minutes.",
-                    style = MaterialTheme.typography.bodySmall,
-                    fontSize = 9.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    "Daily listening time (today: $listenedMinutes min)",
+                    style = MaterialTheme.typography.bodyMedium,
                 )
-                for ((minutes, label) in listOf(0 to "Unlimited", 30 to "30 min", 45 to "45 min", 60 to "1 h", 120 to "2 h")) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().clickable { onDailyLimitChange(minutes) },
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(selected = dailyLimitMinutes == minutes, onClick = { onDailyLimitChange(minutes) })
-                        Text(label, style = MaterialTheme.typography.bodySmall)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for ((minutes, label) in listOf(0 to "Unlimited", 30 to "30 min", 45 to "45 min", 60 to "1 h", 120 to "2 h")) {
+                        FilterChip(
+                            selected = dailyLimitMinutes == minutes,
+                            onClick = { onDailyLimitChange(minutes) },
+                            label = { Text(label) },
+                        )
                     }
                 }
             }
@@ -345,26 +334,20 @@ fun ParentSettingsScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .toggleable(value = nightModeEnabled, role = Role.Checkbox, onValueChange = onNightModeEnabledChange)
+                        .heightIn(min = 48.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Checkbox(checked = nightModeEnabled, onCheckedChange = onNightModeEnabledChange)
-                    Text(
-                        "Enable Night Mode",
-                        style = MaterialTheme.typography.bodySmall,
-                    )
+                    Text("Night mode (no stories)", style = MaterialTheme.typography.bodyMedium)
+                    Checkbox(checked = nightModeEnabled, onCheckedChange = null)
                 }
-                Text(
-                    "Prevent story listening during specified hours",
-                    style = MaterialTheme.typography.bodySmall,
-                    fontSize = 9.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 8.dp),
-                )
 
                 if (nightModeEnabled) {
                     // Night mode start time

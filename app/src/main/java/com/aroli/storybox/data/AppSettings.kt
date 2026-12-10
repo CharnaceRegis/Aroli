@@ -48,12 +48,21 @@ class AppSettings(private val context: Context) {
         val DAILY_LIMIT_MINUTES = intPreferencesKey("daily_limit_minutes")  // 0 = unlimited
         val LISTENED_DATE = stringPreferencesKey("listened_date")
         val LISTENED_MS = longPreferencesKey("listened_ms")
+        val HIDDEN_PODCASTS = stringSetPreferencesKey("hidden_podcasts")
         val PODCASTS_ENABLED = booleanPreferencesKey("podcasts_enabled")  // Off by default
+        val READ_CHAPTERS = stringSetPreferencesKey("read_chapters")
         val SELECTED_STORY_IDS = stringSetPreferencesKey("selected_story_ids")  // Web mode: parent-picked subset. Key absent = not configured yet (show all).
     }
 
     val mode: Flow<ContentMode> = context.dataStore.data.map { prefs ->
         prefs[Keys.MODE]?.let { runCatching { ContentMode.valueOf(it) }.getOrNull() } ?: ContentMode.WEB
+    }
+
+    /** Chapitres de livres écoutés jusqu'au bout. */
+    val readChapters: Flow<Set<String>> = context.dataStore.data.map { it[Keys.READ_CHAPTERS].orEmpty() }
+
+    suspend fun markRead(chapterId: String) {
+        context.dataStore.edit { it[Keys.READ_CHAPTERS] = it[Keys.READ_CHAPTERS].orEmpty() + chapterId }
     }
 
     val folderUri: Flow<String?> = context.dataStore.data.map { it[Keys.FOLDER_URI] }
@@ -107,10 +116,31 @@ class AppSettings(private val context: Context) {
         }
     }
 
+    /** Marque-page d'un livre : le chapitre où l'enfant en était. */
+    suspend fun bookmark(bookId: String): String? =
+        context.dataStore.data.first()[stringPreferencesKey("bookmark_$bookId")]
+
+    suspend fun setBookmark(bookId: String, chapterId: String?) {
+        context.dataStore.edit {
+            val key = stringPreferencesKey("bookmark_$bookId")
+            if (chapterId != null) it[key] = chapterId else it.remove(key)
+        }
+    }
+
     suspend fun addListening(today: String, ms: Long) {
         context.dataStore.edit {
             it[Keys.LISTENED_MS] = listenedToday(it[Keys.LISTENED_DATE], it[Keys.LISTENED_MS] ?: 0L, today) + ms
             it[Keys.LISTENED_DATE] = today
+        }
+    }
+
+    /** On mémorise les décochés : un podcast ajouté plus tard s'affiche d'office. */
+    val hiddenPodcasts: Flow<Set<String>> = context.dataStore.data.map { it[Keys.HIDDEN_PODCASTS].orEmpty() }
+
+    suspend fun setPodcastShown(id: String, shown: Boolean) {
+        context.dataStore.edit {
+            val hidden = it[Keys.HIDDEN_PODCASTS].orEmpty()
+            it[Keys.HIDDEN_PODCASTS] = if (shown) hidden - id else hidden + id
         }
     }
 

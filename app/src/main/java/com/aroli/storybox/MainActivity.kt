@@ -100,6 +100,7 @@ class MainActivity : ComponentActivity() {
         userAge: Int?,
         storyLanguage: String,
         podcastsEnabled: Boolean,
+        hiddenPodcasts: Set<String>,
     ): StoryRepository {
         val base = if (mode == ContentMode.LOCAL && folderUri != null) {
             LocalFolderRepository(applicationContext, Uri.parse(folderUri))
@@ -108,7 +109,7 @@ class MainActivity : ComponentActivity() {
         }
         val stories = FilteredStoryRepository(base, userAge, storyLanguage)
         if (!podcastsEnabled) return stories
-        return PodcastRepository(stories, base as? FolderNavigableRepository, podcastDirectory)
+        return PodcastRepository(stories, base as? FolderNavigableRepository, podcastDirectory, hiddenPodcasts)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -125,6 +126,7 @@ class MainActivity : ComponentActivity() {
         var initialMaxVolumePercent = 100
         var initialSelectedStoryIds: Set<String>? = null
         var initialPodcastsEnabled = false
+        var initialHiddenPodcasts = emptySet<String>()
         runBlocking {
             initialMode = appSettings.mode.first()
             initialFolderUri = appSettings.folderUri.first()
@@ -135,12 +137,13 @@ class MainActivity : ComponentActivity() {
             initialMaxVolumePercent = appSettings.maxVolumePercent.first()
             initialSelectedStoryIds = appSettings.selectedStoryIds.first()
             initialPodcastsEnabled = appSettings.podcastsEnabled.first()
+            initialHiddenPodcasts = appSettings.hiddenPodcasts.first()
         }
         
         // Pre-load the repository with initial settings before setContent
         initialRepository = buildRepository(
             initialMode, initialFolderUri, initialContentUrl, initialSelectedStoryIds,
-            initialUserAge, initialStoryLanguage, initialPodcastsEnabled,
+            initialUserAge, initialStoryLanguage, initialPodcastsEnabled, initialHiddenPodcasts,
         )
         this.initialLastIndex = lastIndexOnStartup
         this.initialMaxVolumePercent = initialMaxVolumePercent
@@ -165,10 +168,12 @@ class MainActivity : ComponentActivity() {
                     val maxVolumePercent by appSettings.maxVolumePercent.collectAsStateWithLifecycle(initialValue = initialMaxVolumePercent)
                     val selectedStoryIds by appSettings.selectedStoryIds.collectAsStateWithLifecycle(initialValue = initialSelectedStoryIds)
                     val podcastsEnabled by appSettings.podcastsEnabled.collectAsStateWithLifecycle(initialValue = initialPodcastsEnabled)
+                    val hiddenPodcasts by appSettings.hiddenPodcasts.collectAsStateWithLifecycle(initialValue = initialHiddenPodcasts)
                     val parentCode by appSettings.parentCode.collectAsStateWithLifecycle(initialValue = DEFAULT_PARENT_CODE)
                     val uiState by playerViewModel.uiState.collectAsStateWithLifecycle()
 
                     val blocked by playerViewModel.blocked.collectAsStateWithLifecycle()
+                    val readChapters by appSettings.readChapters.collectAsStateWithLifecycle(emptySet())
                     val listenedMs by playerViewModel.listenedMs.collectAsStateWithLifecycle()
                     val remaining by playerViewModel.remaining.collectAsStateWithLifecycle()
                     val dailyLimitMinutes by appSettings.dailyLimitMinutes.collectAsStateWithLifecycle(initialValue = 0)
@@ -229,32 +234,33 @@ class MainActivity : ComponentActivity() {
                     var downloadUrl by remember { mutableStateOf<String?>(null) }
 
                     // (Re)loads the active repository whenever mode/folder/filters change, restoring the last bookmark.
-                    LaunchedEffect(mode, folderUri, contentUrl, storyLanguage, selectedStoryIds, podcastsEnabled, forceReloadKey) {
+                    LaunchedEffect(mode, folderUri, contentUrl, storyLanguage, selectedStoryIds, podcastsEnabled, hiddenPodcasts, forceReloadKey) {
                         val repository = buildRepository(
-                            mode, folderUri, contentUrl, selectedStoryIds, userAge, storyLanguage, podcastsEnabled,
+                            mode, folderUri, contentUrl, selectedStoryIds, userAge, storyLanguage, podcastsEnabled, hiddenPodcasts,
                         )
                         val startIndex = appSettings.lastIndex.first()
                         playerViewModel.load(repository, startIndex)
                     }
 
                     // Rafraîchit les flux au démarrage ; aucune requête tant que le parent n'a pas activé les podcasts.
-                    LaunchedEffect(podcastsEnabled) {
-                        if (podcastsEnabled && refreshPodcastFeeds(podcastDirectory)) forceReloadKey += 1
+                    LaunchedEffect(podcastsEnabled, hiddenPodcasts) {
+                        if (podcastsEnabled && refreshPodcastFeeds(podcastDirectory, hiddenPodcasts)) forceReloadKey += 1
                     }
 
                     // When closing Parent Settings, force reload to apply any filter changes that occurred while it was open.
                     LaunchedEffect(showSettings) {
                         if (!showSettings) {
                             val repository = buildRepository(
-                                mode, folderUri, contentUrl, selectedStoryIds, userAge, storyLanguage, podcastsEnabled,
+                                mode, folderUri, contentUrl, selectedStoryIds, userAge, storyLanguage, podcastsEnabled, hiddenPodcasts,
                             )
-                            playerViewModel.load(repository, uiState.currentIndex)
+                            playerViewModel.load(repository, appSettings.lastIndex.first())
                         }
                     }
 
                     // Persists the current position on every navigation (survives reboot, Phase 5 step 14).
-                    LaunchedEffect(uiState.currentIndex) {
-                        if (uiState.stories.isNotEmpty()) {
+                    // Accueil seulement : le rechargement repart de là, un numéro de chapitre n'y veut rien dire.
+                    LaunchedEffect(uiState.currentIndex, uiState.canNavigateBack) {
+                        if (uiState.stories.isNotEmpty() && !uiState.canNavigateBack) {
                             appSettings.setLastIndex(uiState.currentIndex)
                         }
                     }
@@ -338,6 +344,8 @@ class MainActivity : ComponentActivity() {
                                 contentUrl = contentUrl,
                                 onContentUrlChange = { url -> lifecycleScope.launch { appSettings.setContentUrl(url) } },
                                 podcastsEnabled = podcastsEnabled,
+                                hiddenPodcasts = hiddenPodcasts,
+                                onPodcastShownChange = { id, shown -> lifecycleScope.launch { appSettings.setPodcastShown(id, shown) } },
                                 onPodcastsEnabledChange = { enabled -> lifecycleScope.launch { appSettings.setPodcastsEnabled(enabled) } },
                                 onCheckUpdates = {
                                     showUpdateChecking = true
@@ -383,6 +391,7 @@ class MainActivity : ComponentActivity() {
                             StoryBoxScreen(
                                 stories = uiState.stories,
                                 currentIndex = uiState.currentIndex,
+                                readIds = readChapters,
                                 unavailableMessage = uiState.unavailableMessage,
                                 // La pastille ne reflète que l'élément affiché, pas un son resté d'un autre dossier.
                                 isPlaying = uiState.isPlaying && uiState.loadedId == uiState.stories.getOrNull(uiState.currentIndex)?.id,
@@ -399,18 +408,6 @@ class MainActivity : ComponentActivity() {
                                 },
                                 // Faire défiler compte comme une activité pour la mise en veille.
                                 onBrowse = { lastInteractionTime = System.currentTimeMillis() },
-                                onPrevious = {
-                                    lastInteractionTime = System.currentTimeMillis()
-                                    playerViewModel.previous()
-                                },
-                                onNext = {
-                                    lastInteractionTime = System.currentTimeMillis()
-                                    playerViewModel.next()
-                                },
-                                onTogglePlayPause = {
-                                    lastInteractionTime = System.currentTimeMillis()
-                                    playerViewModel.togglePlayPause()
-                                },
                                 onOpenParentMenu = { 
                                     lastInteractionTime = System.currentTimeMillis()
                                     showCodeDialog = true 

@@ -36,13 +36,13 @@ class PodcastFeedTest {
     }
 
     @Test
-    fun `garde les 20 plus récents, du plus récent au plus ancien`() {
+    fun `garde tous les épisodes, du plus récent au plus ancien`() {
         // Ordre mélangé : le tri ne doit pas dépendre de celui du flux.
         val items = (1..25).shuffled(kotlin.random.Random(1)).joinToString("") { item(it) }
 
         val guids = parsePodcastFeed(feed(items))!!.episodes.map { it.guid }
 
-        assertEquals((25 downTo 6).map { "g$it" }, guids)
+        assertEquals((25 downTo 1).map { "g$it" }, guids)
     }
 
     @Test

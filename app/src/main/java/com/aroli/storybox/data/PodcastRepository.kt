@@ -11,21 +11,25 @@ import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 
-data class PodcastSource(val id: String, val url: String)
+data class PodcastSource(val id: String, val url: String, val name: String = id)
 
 private const val BASE = "https://radiofrance-podcast.net/podcast09"
 
 /** Les seuls flux lus par l'appli : aucune adresse n'est saisie sur le téléphone. */
 val PODCAST_SOURCES = listOf(
-    PodcastSource("odyssees", "$BASE/podcast_c361798b-d6e3-4282-ba0a-ebb051b9e424.xml"),
-    PodcastSource("frissons", "$BASE/podcast_af2281de-45b0-45ae-87ea-7dea20d1cfd6.xml"),
-    PodcastSource("salut-info", "$BASE/podcast_9f5486b0-38b5-4544-bf49-e24b18bd022c.xml"),
-    PodcastSource("petits-bateaux", "$BASE/podcast_3d680a63-ec3d-11e1-a7b7-782bcb76618d.xml"),
-    PodcastSource("franceinfo-junior", "$BASE/podcast_d8706bf1-54bf-4402-a1dd-85192a374d43.xml"),
-    PodcastSource("vrai-ou-faux", "$BASE/podcast_39fe108d-8ba1-46f6-b76c-95135f784043.xml"),
+    PodcastSource("professeur-caillou", "$BASE/podcast_9cfc0cf4-6d0d-4ffa-a327-0c099c366d3c.xml", "Les aventures du professeur Caillou"),
+    PodcastSource("odyssees", "$BASE/podcast_c361798b-d6e3-4282-ba0a-ebb051b9e424.xml", "Les Odyssées"),
+    PodcastSource("frissons", "$BASE/podcast_af2281de-45b0-45ae-87ea-7dea20d1cfd6.xml", "Frissons"),
+    PodcastSource("salut-info", "$BASE/podcast_9f5486b0-38b5-4544-bf49-e24b18bd022c.xml", "Salut l'info !"),
+    PodcastSource("petits-bateaux", "$BASE/podcast_3d680a63-ec3d-11e1-a7b7-782bcb76618d.xml", "Les P'tits Bateaux"),
+    PodcastSource("franceinfo-junior", "$BASE/podcast_d8706bf1-54bf-4402-a1dd-85192a374d43.xml", "franceinfo junior"),
+    // Hors Radio France : hébergés par Ausha et Audiomeans.
+    PodcastSource("curieux-de-sciences", "https://feed.ausha.co/Bqr2pcd8Aaqp", "Curieux de sciences"),
+    PodcastSource("betes-de-science", "https://feeds.audiomeans.fr/feed/77ce2d19-11b4-46ce-85b4-078810cb4f4d.xml", "Bêtes de science"),
+    PodcastSource("vrai-ou-faux", "$BASE/podcast_39fe108d-8ba1-46f6-b76c-95135f784043.xml", "Le vrai ou faux junior"),
 )
 
-// Les flux pèsent au plus 600 Ko (mesuré le 2026-12-10).
+// Les flux pèsent au plus 2,2 Mo (mesuré le 2026-12-10).
 private const val MAX_FEED_BYTES = 10L * 1024 * 1024
 private const val MAX_EPISODE_BYTES = 150L * 1024 * 1024
 private const val MIN_FREE_BYTES = 200L * 1024 * 1024  // laissé libre sur le téléphone
@@ -103,9 +107,9 @@ private val client by lazy {
 }
 
 /** Télécharge les flux. Renvoie true si un podcast jusque-là absent est devenu disponible. */
-suspend fun refreshPodcastFeeds(directory: File): Boolean = withContext(Dispatchers.IO) {
+suspend fun refreshPodcastFeeds(directory: File, hidden: Set<String> = emptySet()): Boolean = withContext(Dispatchers.IO) {
     var added = false
-    for (source in PODCAST_SOURCES) {
+    for (source in PODCAST_SOURCES.filterNot { it.id in hidden }) {
         val file = feedFile(directory, source)
         val isNew = !file.exists()
         val saved = runCatching {
@@ -131,6 +135,7 @@ class PodcastRepository(
     private val delegate: StoryRepository,
     private val navigation: FolderNavigableRepository?,
     private val directory: File,
+    private val hidden: Set<String> = emptySet(),  // podcasts décochés par le parent
 ) : StoryRepository, FolderNavigableRepository {
 
     private var openSource: PodcastSource? = null
@@ -147,7 +152,7 @@ class PodcastRepository(
         if (source != null) return@withContext episodes(source)
         val stories = delegate.list()
         if (navigation?.canNavigateBack() == true) return@withContext stories
-        stories + PODCAST_SOURCES.mapNotNull(::folder)
+        stories + PODCAST_SOURCES.filterNot { it.id in hidden }.mapNotNull(::folder)
     }
 
     private fun folder(source: PodcastSource): StoryItem? = readFeed(source)?.let {

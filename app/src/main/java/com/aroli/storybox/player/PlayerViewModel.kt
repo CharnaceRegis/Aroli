@@ -64,7 +64,7 @@ data class PlayerUiState(
     val downloadPercent: Int = 0,
 )
 
-/** Wraps a single ExoPlayer instance: play/pause, wrap-around prev/next over the active repository's list. */
+/** Wraps a single ExoPlayer instance: play/pause and folder navigation over the active repository's list. */
 @OptIn(UnstableApi::class)
 class PlayerViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -78,8 +78,11 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
 
     private var downloadJob: Job? = null
 
-    /** Position quittée à chaque entrée dans un dossier, pour la retrouver au retour. */
-    private val parentIndexes = ArrayDeque<Int>()
+    /** Dossiers ouverts : position quittée dans le parent (pour la retrouver au retour) et identifiant. */
+    private val parents = ArrayDeque<Pair<Int, String>>()
+
+    /** Livre auquel appartient la piste dans le lecteur, pour son marque-page. Null hors d'un livre. */
+    private var playingBook: String? = null
 
     /** Index currently loaded into the player via setMediaItem+prepare, or null if nothing prepared yet. */
     private var preparedIndex: Int? = null
@@ -156,7 +159,10 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
 
     init {
         viewModelScope.launch {
-            blocked.map { it == true }.distinctUntilChanged().collectLatest { if (it) stopAfterGrace() }
+            blocked.map { it == true }.distinctUntilChanged().collectLatest {
+                player.pauseAtEndOfMediaItems = it  // temps écoulé : pas de chapitre suivant
+                if (it) stopAfterGrace()
+            }
         }
         application.registerReceiver(noisyReceiver, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY))
         player.addListener(object : Player.Listener {
@@ -170,6 +176,36 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                 _uiState.update { it.copy(isBuffering = waiting) }
             }
 
+            // Chapitre suivant enchaîné par le lecteur : l'écran et le marque-page suivent.
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                if (reason != Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) return
+                val id = mediaItem?.mediaId ?: return
+                val index = _uiState.value.stories.indexOfFirst { it.id == id }
+                preparedIndex = index.takeIf { it >= 0 }
+                _uiState.update { it.copy(loadedId = id, currentIndex = if (index >= 0) index else it.currentIndex) }
+                bookmark(id)
+            }
+
+            // Chapitre quitté parce qu'il s'est terminé : il est lu.
+            override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
+                if (reason == Player.DISCONTINUITY_REASON_AUTO_TRANSITION) markRead(oldPosition.mediaItem?.mediaId)
+            }
+
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                // Arrêt en fin de chapitre : le marque-page passe déjà au suivant.
+                if (reason != Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM) return
+                markRead(player.currentMediaItem?.mediaId)
+                val next = player.nextMediaItemIndex
+                if (next != C.INDEX_UNSET) bookmark(player.getMediaItemAt(next).mediaId)
+            }
+
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                if (playbackState != Player.STATE_ENDED) return
+                markRead(player.currentMediaItem?.mediaId)
+                markRead(playingBook)  // dernier chapitre terminé : coche sur la couverture
+                bookmark(null)  // livre fini
+            }
+
             // Network errors surface here, not in preparePlayback's try/catch.
             override fun onPlayerError(error: PlaybackException) {
                 if (preparedIndex == null) return
@@ -180,6 +216,16 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                 _uiState.update { it.copy(unavailableMessage = message) }
             }
         })
+    }
+
+    private fun markRead(chapterId: String?) {
+        if (playingBook == null || chapterId == null) return
+        viewModelScope.launch { settings.markRead(chapterId) }
+    }
+
+    private fun bookmark(chapterId: String?) {
+        val book = playingBook ?: return
+        viewModelScope.launch { settings.setBookmark(book, chapterId) }
     }
 
     /** Laisse 5 min à l'histoire en cours, puis baisse le son sur 10 s et met en pause. */
@@ -270,6 +316,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         if (repository !is PodcastRepository) downloadJob?.cancel()
         this.repository = repository
         this.folderNavigableRepository = extractFolderNavigableRepository(repository)
+        parents.clear()  // le nouveau dépôt repart de l'accueil
         _uiState.update { it.copy(isLoading = true) }  // Mark as loading
         viewModelScope.launch {
             val stories = repository.list()
@@ -306,7 +353,10 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         val index = _uiState.value.currentIndex
         // Hors des horaires ou temps épuisé : on peut mettre en pause, plus rien démarrer.
         if (blocked.value != false && !player.isPlaying) return
-        if (preparedIndex != index) {
+        // Revenu dans le livre pendant l'écoute, rien n'est « préparé » : toucher la piste en cours la met en pause.
+        if (player.isPlaying && player.currentMediaItem?.mediaId == _uiState.value.stories.getOrNull(index)?.id) {
+            player.pause()
+        } else if (preparedIndex != index) {
             viewModelScope.launch {
                 preparePlayback(index)
                 player.playWhenReady = true
@@ -331,17 +381,16 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
 
     private fun volumeFor(percent: Int): Float = (percent / 100f).pow(2)
 
-    fun next() = navigate(+1)
-
-    fun previous() = navigate(-1)
-
     /** Enter a folder. Called when tapping a folder item. */
     fun openFolder(folder: StoryItem) {
         if (!folder.isFolder || folderNavigableRepository == null) return
         viewModelScope.launch {
-            parentIndexes.addLast(_uiState.value.currentIndex)
+            // La carte touchée reste sélectionnée au retour.
+            val opened = _uiState.value.stories.indexOfFirst { it.id == folder.id }.coerceAtLeast(0)
+            _uiState.update { it.copy(currentIndex = opened) }
+            parents.addLast(opened to folder.id)
             folderNavigableRepository!!.navigateInto(folder)
-            reloadStories()
+            reloadStories(startId = settings.bookmark(folder.id))
         }
     }
 
@@ -350,34 +399,29 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         if (folderNavigableRepository == null) return
         viewModelScope.launch {
             folderNavigableRepository!!.navigateBack()
-            reloadStories(parentIndexes.removeLastOrNull() ?: 0)
+            reloadStories(parents.removeLastOrNull()?.first ?: 0)
         }
     }
 
     /** Reload stories from current folder. */
-    private suspend fun reloadStories(startIndex: Int = 0) {
+    private suspend fun reloadStories(startIndex: Int = 0, startId: String? = null) {
         val repo = repository ?: return
         val stories = repo.list()
         val canNavigateBack = folderNavigableRepository?.canNavigateBack() ?: false
-        val index = startIndex.coerceIn(0, (stories.size - 1).coerceAtLeast(0))
+        val marked = stories.indexOfFirst { it.id == startId }
+        val index = if (marked >= 0) marked else startIndex.coerceIn(0, (stories.size - 1).coerceAtLeast(0))
         preparedIndex = null  // Stale - belongs to the previous folder's list
         _uiState.update { it.copy(stories = stories, currentIndex = index, canNavigateBack = canNavigateBack, unavailableMessage = null) }
         // Don't prepare playback automatically - wait for user to tap the item (onTogglePlayPause)
         // This avoids slow player.prepare() blocking the UI when entering a folder with many files
     }
 
-    private fun navigate(delta: Int) {
-        val state = _uiState.value
-        if (state.stories.isEmpty()) return
-        // Wrap-around at list ends.
-        val newIndex = (state.currentIndex + delta + state.stories.size) % state.stories.size
-        _uiState.update { it.copy(currentIndex = newIndex, unavailableMessage = null) }
-        viewModelScope.launch { preparePlayback(newIndex) }
-    }
-
     private suspend fun preparePlayback(index: Int) {
         val repo = repository ?: return
-        val item = _uiState.value.stories.getOrNull(index) ?: return
+        val stories = _uiState.value.stories
+        val item = stories.getOrNull(index) ?: return
+        // Un fichier local dans un dossier est un chapitre : le livre entier forme la liste de lecture.
+        val book = parents.lastOrNull()?.second?.takeIf { item.audioUri.startsWith("content:") }
         // Skip playback if this is a folder
         if (item.isFolder) return
         try {
@@ -386,7 +430,14 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             val startAt = settings.position(item.id)
             if (_uiState.value.currentIndex != index) return  // on est déjà passé à une autre
             _uiState.update { it.copy(unavailableMessage = null, loadedId = item.id) }
-            player.setMediaItem(MediaItem.Builder().setUri(uri).setMediaId(item.id).build(), startAt)
+            val tracks = if (book == null) listOf(item to uri) else stories.filter { !it.isFolder }.map { it to it.audioUri }
+            playingBook = book
+            player.setMediaItems(
+                tracks.map { (track, trackUri) -> MediaItem.Builder().setUri(trackUri).setMediaId(track.id).build() },
+                tracks.indexOfFirst { it.first.id == item.id },
+                startAt,
+            )
+            bookmark(item.id)
             player.prepare()
             // Wait for a tap on the cover image (onTogglePlayPause) instead of auto-playing.
             player.playWhenReady = false

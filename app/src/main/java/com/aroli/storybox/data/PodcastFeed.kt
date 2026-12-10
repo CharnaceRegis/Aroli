@@ -19,8 +19,6 @@ data class PodcastEpisode(
     val durationSeconds: Long? = null,
 )
 
-const val MAX_EPISODES = 20
-
 /** Lit un flux RSS venu d'internet. Renvoie null s'il est refusé ou illisible. */
 fun parsePodcastFeed(xml: String): PodcastFeed? {
     // Refus fait ici et pas par le parseur : celui d'Android rejette les réglages
@@ -36,8 +34,7 @@ fun parsePodcastFeed(xml: String): PodcastFeed? {
                 ?: httpsOnly(channel.child("itunes:image")?.getAttribute("href")),
             episodes = channel.children("item")
                 .mapNotNull(::parseEpisode)
-                .sortedByDescending { it.publishedAt }
-                .take(MAX_EPISODES),
+                .sortedByDescending { it.publishedAt },
         )
     } catch (e: Exception) {
         null
