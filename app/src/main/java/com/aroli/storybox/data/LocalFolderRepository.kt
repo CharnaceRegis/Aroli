@@ -6,7 +6,7 @@ import android.provider.DocumentsContract
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-private val SUPPORTED_AUDIO_EXTENSIONS = setOf("mp3", "ogg", "m4a", "wav")
+private val SUPPORTED_AUDIO_EXTENSIONS = setOf("mp3", "ogg", "m4a", "m4b", "wav")
 private val SUPPORTED_IMAGE_EXTENSIONS = setOf("jpg", "jpeg", "png")
 
 /** One row of the batched SAF children query - avoids per-file ContentResolver round-trips. */
