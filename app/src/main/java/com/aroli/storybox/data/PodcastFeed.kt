@@ -16,6 +16,7 @@ data class PodcastEpisode(
     val audioUrl: String,
     val imageUrl: String?,
     val publishedAt: Long,
+    val durationSeconds: Long? = null,
 )
 
 const val MAX_EPISODES = 20
@@ -26,7 +27,7 @@ fun parsePodcastFeed(xml: String): PodcastFeed? {
     // de durcissement que la JVM des tests accepte.
     if (xml.contains("<!DOCTYPE", ignoreCase = true)) return null
     return try {
-        val source = InputSource(StringReader(xml.removePrefix("﻿")))
+        val source = InputSource(StringReader(xml.removePrefix("\uFEFF")))
         val document = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(source)
         val channel = document.documentElement.child("channel") ?: return null
         PodcastFeed(
@@ -54,6 +55,7 @@ private fun parseEpisode(item: Element): PodcastEpisode? {
         audioUrl = audioUrl,
         imageUrl = httpsOnly(item.child("itunes:image")?.getAttribute("href")),
         publishedAt = item.text("pubDate")?.let(::parseDate) ?: 0L,
+        durationSeconds = item.text("itunes:duration")?.let(::parseDuration),
     )
 }
 
@@ -64,6 +66,13 @@ private fun httpsOnly(url: String?): String? =
 private fun parseDate(value: String): Long? = runCatching {
     ZonedDateTime.parse(value, DateTimeFormatter.RFC_1123_DATE_TIME).toInstant().toEpochMilli()
 }.getOrNull()
+
+// itunes:duration s'écrit « 00:08:05 », « 08:05 » ou en secondes.
+private fun parseDuration(value: String): Long? {
+    val parts = value.split(":").map { it.toLongOrNull() ?: return null }
+    if (parts.size > 3 || parts.any { it !in 0..359_999 }) return null
+    return parts.fold(0L) { total, part -> total * 60 + part }.takeIf { it > 0 }
+}
 
 private fun Element.children(name: String): List<Element> =
     (0 until childNodes.length)

@@ -43,6 +43,7 @@ class AppSettings(private val context: Context) {
         val NIGHT_MODE_END = stringPreferencesKey("night_mode_end")  // Night mode end time (default "07:00")
         val SHOW_TIME_DISPLAY = booleanPreferencesKey("show_time_display")  // Show/hide time display (default true)
         val MAX_VOLUME_PERCENT = intPreferencesKey("max_volume_percent")  // Parental volume cap, 0-100 (default 100 = no cap)
+        val PODCASTS_ENABLED = booleanPreferencesKey("podcasts_enabled")  // Off by default
         val SELECTED_STORY_IDS = stringSetPreferencesKey("selected_story_ids")  // Web mode: parent-picked subset. Key absent = not configured yet (show all).
     }
 
@@ -78,6 +79,12 @@ class AppSettings(private val context: Context) {
 
     // Null = parent hasn't configured a selection yet - treat as "show all" (backward compatible default).
     val selectedStoryIds: Flow<Set<String>?> = context.dataStore.data.map { it[Keys.SELECTED_STORY_IDS] }
+
+    val podcastsEnabled: Flow<Boolean> = context.dataStore.data.map { it[Keys.PODCASTS_ENABLED] ?: false }
+
+    suspend fun setPodcastsEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.PODCASTS_ENABLED] = enabled }
+    }
 
     suspend fun setMode(mode: ContentMode) {
         context.dataStore.edit { it[Keys.MODE] = mode.name }

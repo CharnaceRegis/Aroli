@@ -32,8 +32,12 @@ import com.aroli.storybox.data.DEFAULT_CONTENT_URL
 import com.aroli.storybox.data.DEFAULT_PARENT_CODE
 import com.aroli.storybox.data.FilteredStoryRepository
 import com.aroli.storybox.data.GitHubContentRepository
+import com.aroli.storybox.data.FolderNavigableRepository
 import com.aroli.storybox.data.LocalFolderRepository
+import com.aroli.storybox.data.PodcastRepository
 import com.aroli.storybox.data.StoryItem
+import com.aroli.storybox.data.StoryRepository
+import com.aroli.storybox.data.refreshPodcastFeeds
 import com.aroli.storybox.player.PlayerViewModel
 import com.aroli.storybox.ui.NoUpdateDialog
 import com.aroli.storybox.ui.NightModeScreen
@@ -52,6 +56,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import java.io.File
 import java.time.LocalTime
 
 // Night-time eye comfort: black background, gray arrows/text.
@@ -88,7 +93,7 @@ class MainActivity : ComponentActivity() {
 
     private val playerViewModel: PlayerViewModel by viewModels()
     private lateinit var appSettings: AppSettings
-    private lateinit var initialRepository: FilteredStoryRepository
+    private lateinit var initialRepository: StoryRepository
     private var initialLastIndex: Int = 0
     private var initialMaxVolumePercent: Int = 100
     private var initialSelectedStoryIds: Set<String>? = null
@@ -101,6 +106,28 @@ class MainActivity : ComponentActivity() {
                 appSettings.setMode(ContentMode.LOCAL)
             }
         }
+    }
+
+    // Hors cache et hors sauvegarde Android : le flux survit au manque de place.
+    private val podcastDirectory by lazy { File(noBackupFilesDir, "podcasts") }
+
+    private fun buildRepository(
+        mode: ContentMode,
+        folderUri: String?,
+        contentUrl: String,
+        selectedStoryIds: Set<String>?,
+        userAge: Int?,
+        storyLanguage: String,
+        podcastsEnabled: Boolean,
+    ): StoryRepository {
+        val base = if (mode == ContentMode.LOCAL && folderUri != null) {
+            LocalFolderRepository(applicationContext, Uri.parse(folderUri))
+        } else {
+            GitHubContentRepository(applicationContext, contentUrl).apply { setSelectedStoryIds(selectedStoryIds) }
+        }
+        val stories = FilteredStoryRepository(base, userAge, storyLanguage)
+        if (!podcastsEnabled) return stories
+        return PodcastRepository(stories, base as? FolderNavigableRepository, podcastDirectory)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -116,6 +143,7 @@ class MainActivity : ComponentActivity() {
         var lastIndexOnStartup = 0
         var initialMaxVolumePercent = 100
         var initialSelectedStoryIds: Set<String>? = null
+        var initialPodcastsEnabled = false
         runBlocking {
             initialMode = appSettings.mode.first()
             initialFolderUri = appSettings.folderUri.first()
@@ -125,25 +153,14 @@ class MainActivity : ComponentActivity() {
             lastIndexOnStartup = appSettings.lastIndex.first()
             initialMaxVolumePercent = appSettings.maxVolumePercent.first()
             initialSelectedStoryIds = appSettings.selectedStoryIds.first()
+            initialPodcastsEnabled = appSettings.podcastsEnabled.first()
         }
         
         // Pre-load the repository with initial settings before setContent
-        val baseRepository = if (initialMode == ContentMode.LOCAL && initialFolderUri != null) {
-            LocalFolderRepository(applicationContext, Uri.parse(initialFolderUri))
-        } else {
-            val ghRepo = GitHubContentRepository(applicationContext, initialContentUrl)
-            ghRepo.setSelectedStoryIds(initialSelectedStoryIds)
-            ghRepo
-        }
-        
-        val initialRepository = FilteredStoryRepository(
-            baseRepository,
-            initialUserAge,
-            initialStoryLanguage
+        initialRepository = buildRepository(
+            initialMode, initialFolderUri, initialContentUrl, initialSelectedStoryIds,
+            initialUserAge, initialStoryLanguage, initialPodcastsEnabled,
         )
-        
-        // Store in class members for access in setContent lambda
-        this.initialRepository = initialRepository
         this.initialLastIndex = lastIndexOnStartup
         this.initialMaxVolumePercent = initialMaxVolumePercent
         this.initialSelectedStoryIds = initialSelectedStoryIds
@@ -166,6 +183,7 @@ class MainActivity : ComponentActivity() {
                     val showTimeDisplay by appSettings.showTimeDisplay.collectAsStateWithLifecycle(initialValue = true)
                     val maxVolumePercent by appSettings.maxVolumePercent.collectAsStateWithLifecycle(initialValue = initialMaxVolumePercent)
                     val selectedStoryIds by appSettings.selectedStoryIds.collectAsStateWithLifecycle(initialValue = initialSelectedStoryIds)
+                    val podcastsEnabled by appSettings.podcastsEnabled.collectAsStateWithLifecycle(initialValue = initialPodcastsEnabled)
                     val parentCode by appSettings.parentCode.collectAsStateWithLifecycle(initialValue = DEFAULT_PARENT_CODE)
                     val uiState by playerViewModel.uiState.collectAsStateWithLifecycle()
 
@@ -234,30 +252,25 @@ class MainActivity : ComponentActivity() {
                     var downloadUrl by remember { mutableStateOf<String?>(null) }
 
                     // (Re)loads the active repository whenever mode/folder/filters change, restoring the last bookmark.
-                    LaunchedEffect(mode, folderUri, contentUrl, storyLanguage, selectedStoryIds, forceReloadKey) {
-                        val base = if (mode == ContentMode.LOCAL && folderUri != null) {
-                            LocalFolderRepository(applicationContext, Uri.parse(folderUri))
-                        } else {
-                            val ghRepo = GitHubContentRepository(applicationContext, contentUrl)
-                            ghRepo.setSelectedStoryIds(selectedStoryIds)
-                            ghRepo
-                        }
-                        val repository = FilteredStoryRepository(base, userAge, storyLanguage)
+                    LaunchedEffect(mode, folderUri, contentUrl, storyLanguage, selectedStoryIds, podcastsEnabled, forceReloadKey) {
+                        val repository = buildRepository(
+                            mode, folderUri, contentUrl, selectedStoryIds, userAge, storyLanguage, podcastsEnabled,
+                        )
                         val startIndex = appSettings.lastIndex.first()
                         playerViewModel.load(repository, startIndex)
+                    }
+
+                    // Rafraîchit les flux au démarrage ; aucune requête tant que le parent n'a pas activé les podcasts.
+                    LaunchedEffect(podcastsEnabled) {
+                        if (podcastsEnabled && refreshPodcastFeeds(podcastDirectory)) forceReloadKey += 1
                     }
 
                     // When closing Parent Settings, force reload to apply any filter changes that occurred while it was open.
                     LaunchedEffect(showSettings) {
                         if (!showSettings) {
-                            val base = if (mode == ContentMode.LOCAL && folderUri != null) {
-                                LocalFolderRepository(applicationContext, Uri.parse(folderUri))
-                            } else {
-                                val ghRepo = GitHubContentRepository(applicationContext, contentUrl)
-                                ghRepo.setSelectedStoryIds(selectedStoryIds)
-                                ghRepo
-                            }
-                            val repository = FilteredStoryRepository(base, userAge, storyLanguage)
+                            val repository = buildRepository(
+                                mode, folderUri, contentUrl, selectedStoryIds, userAge, storyLanguage, podcastsEnabled,
+                            )
                             playerViewModel.load(repository, uiState.currentIndex)
                         }
                     }
@@ -346,6 +359,8 @@ class MainActivity : ComponentActivity() {
                                 folderUri = folderUri,
                                 contentUrl = contentUrl,
                                 onContentUrlChange = { url -> lifecycleScope.launch { appSettings.setContentUrl(url) } },
+                                podcastsEnabled = podcastsEnabled,
+                                onPodcastsEnabledChange = { enabled -> lifecycleScope.launch { appSettings.setPodcastsEnabled(enabled) } },
                                 onCheckUpdates = {
                                     showUpdateChecking = true
                                     lifecycleScope.launch {
@@ -391,6 +406,21 @@ class MainActivity : ComponentActivity() {
                                 stories = uiState.stories,
                                 currentIndex = uiState.currentIndex,
                                 unavailableMessage = uiState.unavailableMessage,
+                                // La pastille ne reflète que l'élément affiché, pas un son resté d'un autre dossier.
+                                isPlaying = uiState.isPlaying && uiState.loadedId == uiState.stories.getOrNull(uiState.currentIndex)?.id,
+                                isBuffering = uiState.isBuffering && uiState.loadedId == uiState.stories.getOrNull(uiState.currentIndex)?.id,
+                                downloadingId = uiState.downloadingId,
+                                downloadPercent = uiState.downloadPercent,
+                                onDownload = { index ->
+                                    lastInteractionTime = System.currentTimeMillis()
+                                    playerViewModel.download(index)
+                                },
+                                onSelectEpisode = { index ->
+                                    lastInteractionTime = System.currentTimeMillis()
+                                    playerViewModel.selectEpisode(index)
+                                },
+                                // Faire défiler compte comme une activité pour la mise en veille.
+                                onBrowse = { lastInteractionTime = System.currentTimeMillis() },
                                 onPrevious = {
                                     lastInteractionTime = System.currentTimeMillis()
                                     playerViewModel.previous()

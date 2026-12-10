@@ -66,6 +66,8 @@ fun ParentSettingsScreen(
     contentUrl: String,
     onContentUrlChange: (String) -> Unit,
     onCheckUpdates: () -> Unit,
+    podcastsEnabled: Boolean,
+    onPodcastsEnabledChange: (Boolean) -> Unit,
 ) {
     var showChangeCodeDialog by remember { mutableStateOf(false) }
     var contentUrlText by remember(contentUrl) { mutableStateOf(contentUrl) }
@@ -172,6 +174,22 @@ fun ParentSettingsScreen(
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                     )
                 }
+            }
+        }
+
+        // Podcasts - streamed from Radio France, off by default
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Children's podcasts (Radio France)", style = MaterialTheme.typography.bodyMedium)
+                Switch(checked = podcastsEnabled, onCheckedChange = onPodcastsEnabledChange)
             }
         }
 

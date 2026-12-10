@@ -88,4 +88,17 @@ class PodcastFeedTest {
         assertNull(parsePodcastFeed(feed("<item><guid>$deep</guid>" +
             "<enclosure url=\"https://example.org/a.m4a\"/></item>")))
     }
+
+    @Test
+    fun `lit la durée sous ses trois formes et ignore le reste`() {
+        fun duration(value: String) = parsePodcastFeed(
+            "<rss><channel><item><enclosure url=\"https://example.org/1.m4a\"/>" +
+                "<itunes:duration>$value</itunes:duration></item></channel></rss>",
+        )!!.episodes.single().durationSeconds
+
+        assertEquals(3725L, duration("01:02:05"))
+        assertEquals(485L, duration("08:05"))
+        assertEquals(485L, duration("485"))
+        assertEquals(null, duration("huit minutes"))
+    }
 }

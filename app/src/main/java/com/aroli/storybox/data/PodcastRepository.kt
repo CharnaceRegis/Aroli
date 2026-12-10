@@ -1,0 +1,216 @@
+package com.aroli.storybox.data
+
+import java.io.File
+import java.io.IOException
+import java.io.InputStream
+import java.security.MessageDigest
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
+
+data class PodcastSource(val id: String, val url: String)
+
+private const val BASE = "https://radiofrance-podcast.net/podcast09"
+
+/** Les seuls flux lus par l'appli : aucune adresse n'est saisie sur le téléphone. */
+val PODCAST_SOURCES = listOf(
+    PodcastSource("odyssees", "$BASE/podcast_c361798b-d6e3-4282-ba0a-ebb051b9e424.xml"),
+    PodcastSource("frissons", "$BASE/podcast_af2281de-45b0-45ae-87ea-7dea20d1cfd6.xml"),
+    PodcastSource("salut-info", "$BASE/podcast_9f5486b0-38b5-4544-bf49-e24b18bd022c.xml"),
+    PodcastSource("petits-bateaux", "$BASE/podcast_3d680a63-ec3d-11e1-a7b7-782bcb76618d.xml"),
+    PodcastSource("franceinfo-junior", "$BASE/podcast_d8706bf1-54bf-4402-a1dd-85192a374d43.xml"),
+    PodcastSource("vrai-ou-faux", "$BASE/podcast_39fe108d-8ba1-46f6-b76c-95135f784043.xml"),
+)
+
+// Les flux pèsent au plus 600 Ko (mesuré le 2026-12-10).
+private const val MAX_FEED_BYTES = 10L * 1024 * 1024
+private const val MAX_EPISODE_BYTES = 150L * 1024 * 1024
+private const val MIN_FREE_BYTES = 200L * 1024 * 1024  // laissé libre sur le téléphone
+
+private const val FOLDER_PREFIX = "podcast:"
+
+/** Remplace le flux en cache seulement si le nouveau est lisible et contient des épisodes. */
+fun saveFeedIfValid(xml: String, file: File): Boolean {
+    if (parsePodcastFeed(xml)?.episodes.isNullOrEmpty()) return false
+    file.parentFile?.mkdirs()
+    val part = File(file.path + ".part")
+    part.writeText(xml)
+    return part.renameTo(file)
+}
+
+private fun feedFile(directory: File, source: PodcastSource) = File(directory, "${source.id}.xml")
+
+class NotEnoughSpaceException : IOException()
+
+internal fun episodeFile(directory: File, sourceId: String, guid: String): File {
+    // Le guid vient du flux : seul son hachage entre dans un chemin.
+    val hash = MessageDigest.getInstance("SHA-256").digest(guid.toByteArray())
+        .joinToString("") { "%02x".format(it) }
+    return File(directory, "audio/$sourceId/$hash.audio")
+}
+
+/** Écrit [input] dans [file], qui n'apparaît que si la taille reçue égale la taille annoncée. */
+internal fun saveEpisode(
+    input: InputStream,
+    announced: Long,
+    file: File,
+    freeBytes: Long,
+    onProgress: (Int) -> Unit,
+) {
+    if (announced <= 0 || announced > MAX_EPISODE_BYTES) throw IOException("taille refusée : $announced")
+    if (freeBytes - announced < MIN_FREE_BYTES) throw NotEnoughSpaceException()
+    val part = File(file.path + ".part")
+    try {
+        var received = 0L
+        var percent = -1
+        part.outputStream().use { output ->
+            val buffer = ByteArray(64 * 1024)
+            while (received <= announced) {
+                val read = input.read(buffer)
+                if (read < 0) break
+                output.write(buffer, 0, read)
+                received += read
+                val now = (received * 100 / announced).toInt().coerceAtMost(100)
+                if (now != percent) {
+                    percent = now
+                    onProgress(now)
+                }
+            }
+        }
+        if (received != announced || !part.renameTo(file)) throw IOException("téléchargement incomplet")
+    } finally {
+        part.delete()  // sans effet après le renommage
+    }
+}
+
+/** Supprime les fichiers des épisodes que [feed] ne liste plus. */
+internal fun purgeEpisodes(directory: File, sourceId: String, feed: PodcastFeed) {
+    val keep = feed.episodes.flatMap {
+        val name = episodeFile(directory, sourceId, it.guid).name
+        listOf(name, "$name.part")  // un téléchargement peut être en cours
+    }.toSet()
+    File(directory, "audio/$sourceId").listFiles()?.filterNot { it.name in keep }?.forEach { it.delete() }
+}
+
+private val client by lazy {
+    OkHttpClient.Builder()
+        .followSslRedirects(false)  // jamais de redirection vers HTTP
+        .callTimeout(30, TimeUnit.SECONDS)
+        .build()
+}
+
+/** Télécharge les flux. Renvoie true si un podcast jusque-là absent est devenu disponible. */
+suspend fun refreshPodcastFeeds(directory: File): Boolean = withContext(Dispatchers.IO) {
+    var added = false
+    for (source in PODCAST_SOURCES) {
+        val file = feedFile(directory, source)
+        val isNew = !file.exists()
+        val saved = runCatching {
+            client.newCall(Request.Builder().url(source.url).build()).execute().use { response ->
+                val body = response.body?.source()
+                // La taille se mesure à la lecture : Content-Length peut manquer ou mentir.
+                response.isSuccessful && body != null && !body.request(MAX_FEED_BYTES + 1) &&
+                    saveFeedIfValid(body.readUtf8(), file)
+            }
+        }.getOrDefault(false)  // sans réseau, le cache précédent reste
+        if (saved && isNew) added = true
+        if (saved) parsePodcastFeed(file.readText())?.let { purgeEpisodes(directory, source.id, it) }
+    }
+    added
+}
+
+/**
+ * Ajoute les podcasts à la racine de [delegate], un dossier par flux en cache.
+ * [navigation] est celle du dépôt d'histoires, quand il a des dossiers.
+ * Les filtres d'âge et de langue ne s'appliquent pas aux podcasts.
+ */
+class PodcastRepository(
+    private val delegate: StoryRepository,
+    private val navigation: FolderNavigableRepository?,
+    private val directory: File,
+) : StoryRepository, FolderNavigableRepository {
+
+    private var openSource: PodcastSource? = null
+
+    // ponytail: les flux sont relus à chaque list() (environ 1 Mo) ; les garder
+    // en mémoire si l'accueil devient lent.
+    private fun readFeed(source: PodcastSource): PodcastFeed? {
+        val file = feedFile(directory, source)
+        return if (file.exists()) parsePodcastFeed(file.readText()) else null
+    }
+
+    override suspend fun list(): List<StoryItem> = withContext(Dispatchers.IO) {
+        val source = openSource
+        if (source != null) return@withContext episodes(source)
+        val stories = delegate.list()
+        if (navigation?.canNavigateBack() == true) return@withContext stories
+        stories + PODCAST_SOURCES.mapNotNull(::folder)
+    }
+
+    private fun folder(source: PodcastSource): StoryItem? = readFeed(source)?.let {
+        StoryItem(
+            id = FOLDER_PREFIX + source.id,
+            title = it.title,
+            audioUri = "",
+            imageUri = it.imageUrl,
+            isFolder = true,
+        )
+    }
+
+    private fun episodes(source: PodcastSource): List<StoryItem> {
+        val feed = readFeed(source) ?: return emptyList()
+        return feed.episodes.map {
+            StoryItem(
+                id = "$FOLDER_PREFIX${source.id}:${it.guid}",
+                isDownloaded = episodeFile(directory, source.id, it.guid).exists(),
+                title = it.title,
+                audioUri = it.audioUrl,
+                imageUri = it.imageUrl ?: feed.imageUrl,
+                durationSeconds = it.durationSeconds,
+            )
+        }
+    }
+
+    override suspend fun resolvePlayableUri(item: StoryItem): String {
+        val file = downloadedFile(item) ?: return delegate.resolvePlayableUri(item)
+        return if (file.exists()) file.toURI().toString() else item.audioUri
+    }
+
+    /** Emplacement local d'un épisode ; null pour ce qui n'est pas un épisode. */
+    private fun downloadedFile(item: StoryItem): File? {
+        if (!item.id.startsWith(FOLDER_PREFIX) || item.isFolder) return null
+        val id = item.id.removePrefix(FOLDER_PREFIX)
+        return episodeFile(directory, id.substringBefore(':'), id.substringAfter(':'))
+    }
+
+    suspend fun download(item: StoryItem, onProgress: (Int) -> Unit): Unit = withContext(Dispatchers.IO) {
+        val file = requireNotNull(downloadedFile(item))
+        if (file.exists()) return@withContext
+        val folder = requireNotNull(file.parentFile).apply { mkdirs() }
+        // Un épisode dure plus longtemps à recevoir qu'un flux : pas de limite globale, seulement sans réponse.
+        val downloader = client.newBuilder().callTimeout(0, TimeUnit.SECONDS).build()
+        val request = Request.Builder().url(item.audioUri).header("Accept-Encoding", "identity").build()
+        downloader.newCall(request).execute().use { response ->
+            val body = response.body
+            if (!response.isSuccessful || body == null) throw IOException("HTTP ${response.code}")
+            saveEpisode(body.byteStream(), body.contentLength(), file, folder.usableSpace) {
+                ensureActive()
+                onProgress(it)
+            }
+        }
+    }
+
+    override suspend fun navigateInto(folder: StoryItem) {
+        val source = PODCAST_SOURCES.firstOrNull { FOLDER_PREFIX + it.id == folder.id }
+        if (source != null) openSource = source else navigation?.navigateInto(folder)
+    }
+
+    override suspend fun navigateBack() {
+        if (openSource != null) openSource = null else navigation?.navigateBack()
+    }
+
+    override fun canNavigateBack(): Boolean = openSource != null || navigation?.canNavigateBack() == true
+}

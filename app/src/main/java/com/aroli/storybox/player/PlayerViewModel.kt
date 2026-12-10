@@ -12,6 +12,7 @@ import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultLoadControl
@@ -20,6 +21,10 @@ import com.aroli.storybox.data.StoryItem
 import com.aroli.storybox.data.StoryRepository
 import com.aroli.storybox.data.FolderNavigableRepository
 import com.aroli.storybox.data.FilteredStoryRepository
+import com.aroli.storybox.data.NotEnoughSpaceException
+import com.aroli.storybox.data.PodcastRepository
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -31,9 +36,13 @@ data class PlayerUiState(
     val stories: List<StoryItem> = emptyList(),
     val currentIndex: Int = 0,
     val isPlaying: Boolean = false,
+    val isBuffering: Boolean = false,  // Playback asked for, sound not there yet
+    val loadedId: String? = null,  // Item the player holds, which may differ from the one on screen
     val unavailableMessage: String? = null,
     val isLoading: Boolean = true,  // Tracks whether stories are still being loaded
     val canNavigateBack: Boolean = false,  // True if inside a subfolder (only when using LocalFolderRepository)
+    val downloadingId: String? = null,  // Épisode en cours de téléchargement, un seul à la fois
+    val downloadPercent: Int = 0,
 )
 
 /** Wraps a single ExoPlayer instance: play/pause, wrap-around prev/next over the active repository's list. */
@@ -42,6 +51,11 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
 
     private var repository: StoryRepository? = null
     private var folderNavigableRepository: FolderNavigableRepository? = null  // For folder navigation (local SAF or web virtual folders)
+
+    private var downloadJob: Job? = null
+
+    /** Position quittée à chaque entrée dans un dossier, pour la retrouver au retour. */
+    private val parentIndexes = ArrayDeque<Int>()
 
     /** Index currently loaded into the player via setMediaItem+prepare, or null if nothing prepared yet. */
     private var preparedIndex: Int? = null
@@ -52,9 +66,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     private val _uiState = MutableStateFlow(PlayerUiState())
     val uiState: StateFlow<PlayerUiState> = _uiState.asStateFlow()
 
-    // Sources are always local (SAF file or pre-downloaded cache file) - the default 2.5s buffer-before-play
-    // threshold is a network-streaming safeguard we don't need, and was the main cause of a perceived delay
-    // when starting playback.
+    // The default 2.5s buffer-before-play threshold was the main cause of a perceived delay with local files.
+    // ponytail: podcasts stream with the same short threshold; raise it for them if Wi-Fi playback stutters.
     private val loadControl = DefaultLoadControl.Builder()
         .setBufferDurationsMs(
             DefaultLoadControl.DEFAULT_MIN_BUFFER_MS,
@@ -90,11 +103,63 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 _uiState.update { it.copy(isPlaying = isPlaying) }
             }
+
+            override fun onEvents(p: Player, events: Player.Events) {
+                val waiting = player.playbackState == Player.STATE_BUFFERING && player.playWhenReady
+                _uiState.update { it.copy(isBuffering = waiting) }
+            }
+
+            // Network errors surface here, not in preparePlayback's try/catch.
+            override fun onPlayerError(error: PlaybackException) {
+                if (preparedIndex == null) return
+                preparedIndex = null  // so that the next tap retries
+                val offline = error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ||
+                    error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT
+                val message = if (offline) "Unavailable offline" else "Can't play this story"
+                _uiState.update { it.copy(unavailableMessage = message) }
+            }
         })
+    }
+
+    /** Toucher un épisode : le lance, ou met en pause s'il joue déjà. */
+    fun selectEpisode(index: Int) {
+        if (index != _uiState.value.currentIndex) {
+            _uiState.update { it.copy(currentIndex = index, unavailableMessage = null) }
+        }
+        togglePlayPause()
+    }
+
+    /** Télécharge l'épisode [index] ; ignoré si un autre téléchargement est en cours. */
+    fun download(index: Int) {
+        val podcasts = repository as? PodcastRepository ?: return
+        val item = _uiState.value.stories.getOrNull(index) ?: return
+        if (item.isDownloaded != false || downloadJob?.isActive == true) return
+        _uiState.update { it.copy(downloadingId = item.id, downloadPercent = 0, unavailableMessage = null) }
+        downloadJob = viewModelScope.launch {
+            try {
+                podcasts.download(item) { percent -> _uiState.update { it.copy(downloadPercent = percent) } }
+                _uiState.update { state ->
+                    state.copy(stories = state.stories.map { if (it.id == item.id) it.copy(isDownloaded = true) else it })
+                }
+                // Préparé en flux et pas commencé : le prochain toucher prendra le fichier.
+                if (_uiState.value.loadedId == item.id && !player.isPlaying && player.currentPosition == 0L) {
+                    preparedIndex = null
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                val message = if (e is NotEnoughSpaceException) "Not enough space" else "Download failed"
+                _uiState.update { it.copy(unavailableMessage = message) }
+            } finally {
+                _uiState.update { it.copy(downloadingId = null) }
+            }
+        }
     }
 
     /** Loads [repository]'s story list and starts playback at [startIndex] (e.g. a restored per-profile bookmark). */
     fun load(repository: StoryRepository, startIndex: Int = 0) {
+        // Podcasts coupés par le parent : plus aucune requête.
+        if (repository !is PodcastRepository) downloadJob?.cancel()
         this.repository = repository
         this.folderNavigableRepository = extractFolderNavigableRepository(repository)
         _uiState.update { it.copy(isLoading = true) }  // Mark as loading
@@ -113,6 +178,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         this.folderNavigableRepository = extractFolderNavigableRepository(repository)
         val index = startIndex.coerceIn(0, (stories.size - 1).coerceAtLeast(0))
         val canNavigateBack = folderNavigableRepository?.canNavigateBack() ?: false
+        downloadJob?.cancel()
         _uiState.value = PlayerUiState(stories = stories, currentIndex = index, isLoading = false, canNavigateBack = canNavigateBack)  // Already loaded
         if (stories.isNotEmpty()) {
             viewModelScope.launch {
@@ -132,6 +198,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         } else if (player.isPlaying) {
             player.pause()
         } else {
+            // A finished story starts over.
+            if (player.playbackState == Player.STATE_ENDED) player.seekTo(0)
             player.play()
         }
     }
@@ -154,6 +222,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     fun openFolder(folder: StoryItem) {
         if (!folder.isFolder || folderNavigableRepository == null) return
         viewModelScope.launch {
+            parentIndexes.addLast(_uiState.value.currentIndex)
             folderNavigableRepository!!.navigateInto(folder)
             reloadStories()
         }
@@ -164,18 +233,18 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         if (folderNavigableRepository == null) return
         viewModelScope.launch {
             folderNavigableRepository!!.navigateBack()
-            reloadStories()
+            reloadStories(parentIndexes.removeLastOrNull() ?: 0)
         }
     }
 
     /** Reload stories from current folder. */
-    private suspend fun reloadStories() {
+    private suspend fun reloadStories(startIndex: Int = 0) {
         val repo = repository ?: return
         val stories = repo.list()
         val canNavigateBack = folderNavigableRepository?.canNavigateBack() ?: false
-        val index = 0  // Always start at first item when entering a folder
+        val index = startIndex.coerceIn(0, (stories.size - 1).coerceAtLeast(0))
         preparedIndex = null  // Stale - belongs to the previous folder's list
-        _uiState.update { it.copy(stories = stories, currentIndex = index, canNavigateBack = canNavigateBack) }
+        _uiState.update { it.copy(stories = stories, currentIndex = index, canNavigateBack = canNavigateBack, unavailableMessage = null) }
         // Don't prepare playback automatically - wait for user to tap the item (onTogglePlayPause)
         // This avoids slow player.prepare() blocking the UI when entering a folder with many files
     }
@@ -185,7 +254,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         if (state.stories.isEmpty()) return
         // Wrap-around at list ends.
         val newIndex = (state.currentIndex + delta + state.stories.size) % state.stories.size
-        _uiState.update { it.copy(currentIndex = newIndex) }
+        _uiState.update { it.copy(currentIndex = newIndex, unavailableMessage = null) }
         viewModelScope.launch { preparePlayback(newIndex) }
     }
 
@@ -196,7 +265,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         if (item.isFolder) return
         try {
             val uri = repo.resolvePlayableUri(item)
-            _uiState.update { it.copy(unavailableMessage = null) }
+            _uiState.update { it.copy(unavailableMessage = null, loadedId = item.id) }
             player.setMediaItem(MediaItem.fromUri(uri))
             player.prepare()
             // Wait for a tap on the cover image (onTogglePlayPause) instead of auto-playing.
@@ -205,7 +274,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         } catch (e: Exception) {
             // Offline and not cached yet (GitHubContentRepository) - friendly fallback state.
             preparedIndex = null
-            _uiState.update { it.copy(unavailableMessage = "'${item.title}' unavailable offline") }
+            _uiState.update { it.copy(unavailableMessage = "Unavailable offline") }
         }
     }
 
