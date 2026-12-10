@@ -41,6 +41,9 @@ fun parsePodcastFeed(xml: String): PodcastFeed? {
     } catch (e: StackOverflowError) {
         // XML très imbriqué : la lecture du texte est récursive.
         null
+    } catch (e: OutOfMemoryError) {
+        // Flux trop gros : un plantage de l'accueil reviendrait à chaque démarrage.
+        null
     }
 }
 

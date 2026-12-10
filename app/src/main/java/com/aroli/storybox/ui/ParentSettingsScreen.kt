@@ -11,7 +11,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
-import com.aroli.storybox.data.PODCAST_SOURCES
+import com.aroli.storybox.data.PodcastSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -83,6 +83,7 @@ fun ParentSettingsScreen(
     podcastsEnabled: Boolean,
     onPodcastsEnabledChange: (Boolean) -> Unit,
     hiddenPodcasts: Set<String>,
+    podcasts: List<PodcastSource>,
     onPodcastShownChange: (String, Boolean) -> Unit,
 ) {
     var showChangeCodeDialog by remember { mutableStateOf(false) }
@@ -218,12 +219,12 @@ fun ParentSettingsScreen(
             }
             if (podcastsEnabled) {
                 TextButton(onClick = { showPodcasts = !showPodcasts }, modifier = Modifier.padding(horizontal = 4.dp)) {
-                    val shownCount = PODCAST_SOURCES.count { it.id !in hiddenPodcasts }
-                    Text("Shows: $shownCount/${PODCAST_SOURCES.size} ${if (showPodcasts) "▲" else "▼"}")
+                    val shownCount = podcasts.count { it.id !in hiddenPodcasts }
+                    Text("Shows: $shownCount/${podcasts.size} ${if (showPodcasts) "▲" else "▼"}")
                 }
             }
             if (podcastsEnabled && showPodcasts) {
-                PODCAST_SOURCES.forEach { source ->
+                podcasts.forEach { source ->
                     val shown = source.id !in hiddenPodcasts
                     Row(
                         modifier = Modifier

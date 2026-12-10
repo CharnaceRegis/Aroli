@@ -1,0 +1,49 @@
+# Une adresse de flux RSS (https) par ligne. Effacer une ligne retire le podcast.
+
+# Les aventures du professeur Caillou
+https://radiofrance-podcast.net/podcast09/podcast_9cfc0cf4-6d0d-4ffa-a327-0c099c366d3c.xml
+
+# Les Odyssées
+https://radiofrance-podcast.net/podcast09/podcast_c361798b-d6e3-4282-ba0a-ebb051b9e424.xml
+
+# Frissons
+https://radiofrance-podcast.net/podcast09/podcast_af2281de-45b0-45ae-87ea-7dea20d1cfd6.xml
+
+# Salut l'info !
+https://radiofrance-podcast.net/podcast09/podcast_9f5486b0-38b5-4544-bf49-e24b18bd022c.xml
+
+# Les P'tits Bateaux
+https://radiofrance-podcast.net/podcast09/podcast_3d680a63-ec3d-11e1-a7b7-782bcb76618d.xml
+
+# franceinfo junior
+https://radiofrance-podcast.net/podcast09/podcast_d8706bf1-54bf-4402-a1dd-85192a374d43.xml
+
+# Le vrai ou faux junior
+https://radiofrance-podcast.net/podcast09/podcast_39fe108d-8ba1-46f6-b76c-95135f784043.xml
+
+# Curieux de sciences
+https://feed.ausha.co/Bqr2pcd8Aaqp
+
+# Bêtes de science
+https://feeds.audiomeans.fr/feed/77ce2d19-11b4-46ce-85b4-078810cb4f4d.xml
+
+# Une histoire et... Oli
+https://radiofrance-podcast.net/podcast09/rss_19721.xml
+
+# Bestioles
+https://radiofrance-podcast.net/podcast09/podcast_a80ecbd5-df3d-4c9d-bee7-4e3d9efc1974.xml
+
+# Olma
+https://radiofrance-podcast.net/podcast09/podcast_b36923db-1d60-4fa3-a73d-b21a6d1d558b.xml
+
+# Les Enquêtes du Louvre
+https://feed.ausha.co/yOl64taD2Z5b
+
+# Mythes et Légendes (Quelle Histoire)
+https://feeds.acast.com/public/shows/ecc4ef0f-1ca8-4ca0-90f2-cce7084aff43
+
+# Mission info
+https://api.octopus.saooti.com/rss/emission/16790.rss
+
+# ASKIP c'est les vacances !
+https://api.octopus.saooti.com/rss/emission/14557.rss

@@ -39,6 +39,9 @@ import com.aroli.storybox.data.LocalFolderRepository
 import com.aroli.storybox.data.PodcastRepository
 import com.aroli.storybox.data.StoryItem
 import com.aroli.storybox.data.StoryRepository
+import com.aroli.storybox.data.PODCAST_SOURCES
+import com.aroli.storybox.data.podcastName
+import com.aroli.storybox.data.podcastSources
 import com.aroli.storybox.data.refreshPodcastFeeds
 import com.aroli.storybox.player.PlayerViewModel
 import com.aroli.storybox.ui.NoUpdateDialog
@@ -55,6 +58,8 @@ import com.aroli.storybox.ui.UpdateErrorDialog
 import com.aroli.storybox.util.UpdateChecker
 import com.aroli.storybox.util.VersionInfo
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -109,7 +114,9 @@ class MainActivity : ComponentActivity() {
         }
         val stories = FilteredStoryRepository(base, userAge, storyLanguage)
         if (!podcastsEnabled) return stories
-        return PodcastRepository(stories, base as? FolderNavigableRepository, podcastDirectory, hiddenPodcasts)
+        return PodcastRepository(stories, base as? FolderNavigableRepository, podcastDirectory, hiddenPodcasts) {
+            podcastSources(applicationContext, folderUri)
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -241,8 +248,22 @@ class MainActivity : ComponentActivity() {
                     }
 
                     // Rafraîchit les flux au démarrage ; aucune requête tant que le parent n'a pas activé les podcasts.
-                    LaunchedEffect(podcastsEnabled, hiddenPodcasts) {
-                        if (podcastsEnabled && refreshPodcastFeeds(podcastDirectory, hiddenPodcasts)) forceReloadKey += 1
+                    // Aussi à la fermeture du menu parent : podcasts.txt a pu changer.
+                    LaunchedEffect(podcastsEnabled, hiddenPodcasts, folderUri, showSettings) {
+                        if (podcastsEnabled && !showSettings) {
+                            val sources = withContext(Dispatchers.IO) { podcastSources(applicationContext, folderUri) }
+                            if (refreshPodcastFeeds(podcastDirectory, hiddenPodcasts, sources)) forceReloadKey += 1
+                        }
+                    }
+
+                    var parentPodcasts by remember { mutableStateOf(PODCAST_SOURCES) }
+                    LaunchedEffect(showSettings, folderUri, forceReloadKey) {
+                        if (showSettings) {
+                            parentPodcasts = withContext(Dispatchers.IO) {
+                                podcastSources(applicationContext, folderUri)
+                                    .map { it.copy(name = podcastName(podcastDirectory, it)) }
+                            }
+                        }
                     }
 
                     // When closing Parent Settings, force reload to apply any filter changes that occurred while it was open.
@@ -347,6 +368,7 @@ class MainActivity : ComponentActivity() {
                                 onContentUrlChange = { url -> lifecycleScope.launch { appSettings.setContentUrl(url) } },
                                 podcastsEnabled = podcastsEnabled,
                                 hiddenPodcasts = hiddenPodcasts,
+                                podcasts = parentPodcasts,
                                 onPodcastShownChange = { id, shown -> lifecycleScope.launch { appSettings.setPodcastShown(id, shown) } },
                                 onPodcastsEnabledChange = { enabled -> lifecycleScope.launch { appSettings.setPodcastsEnabled(enabled) } },
                                 onCheckUpdates = {

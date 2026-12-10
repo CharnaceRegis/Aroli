@@ -15,7 +15,7 @@ data class PodcastSource(val id: String, val url: String, val name: String = id)
 
 private const val BASE = "https://radiofrance-podcast.net/podcast09"
 
-/** Les seuls flux lus par l'appli : aucune adresse n'est saisie sur le téléphone. */
+/** La liste utilisée quand le dossier choisi n'a pas de podcasts.txt. */
 val PODCAST_SOURCES = listOf(
     PodcastSource("professeur-caillou", "$BASE/podcast_9cfc0cf4-6d0d-4ffa-a327-0c099c366d3c.xml", "Les aventures du professeur Caillou"),
     PodcastSource("odyssees", "$BASE/podcast_c361798b-d6e3-4282-ba0a-ebb051b9e424.xml", "Les Odyssées"),
@@ -31,6 +31,7 @@ val PODCAST_SOURCES = listOf(
 
 // Les flux pèsent au plus 2,2 Mo (mesuré le 2026-12-10).
 private const val MAX_FEED_BYTES = 10L * 1024 * 1024
+private const val MAX_ADDED_FEED_BYTES = 5L * 1024 * 1024  // flux de podcasts.txt, non mesurés
 private const val MAX_EPISODE_BYTES = 150L * 1024 * 1024
 private const val MIN_FREE_BYTES = 200L * 1024 * 1024  // laissé libre sur le téléphone
 
@@ -46,6 +47,13 @@ fun saveFeedIfValid(xml: String, file: File): Boolean {
 }
 
 private fun feedFile(directory: File, source: PodcastSource) = File(directory, "${source.id}.xml")
+
+// ponytail: les flux sont relus à chaque list() (environ 1 Mo) ; les garder
+// en mémoire si l'accueil devient lent.
+internal fun readFeed(directory: File, source: PodcastSource): PodcastFeed? = runCatching {
+    val file = feedFile(directory, source)
+    if (file.exists()) parsePodcastFeed(file.readText()) else null
+}.getOrNull()  // runCatching couvre aussi le manque de mémoire
 
 class NotEnoughSpaceException : IOException()
 
@@ -107,21 +115,26 @@ private val client by lazy {
 }
 
 /** Télécharge les flux. Renvoie true si un podcast jusque-là absent est devenu disponible. */
-suspend fun refreshPodcastFeeds(directory: File, hidden: Set<String> = emptySet()): Boolean = withContext(Dispatchers.IO) {
+suspend fun refreshPodcastFeeds(
+    directory: File,
+    hidden: Set<String>,
+    sources: List<PodcastSource>,
+): Boolean = withContext(Dispatchers.IO) {
     var added = false
-    for (source in PODCAST_SOURCES.filterNot { it.id in hidden }) {
+    for (source in sources.filterNot { it.id in hidden }) {
         val file = feedFile(directory, source)
         val isNew = !file.exists()
+        val limit = if (source.isAdded) MAX_ADDED_FEED_BYTES else MAX_FEED_BYTES
         val saved = runCatching {
             client.newCall(Request.Builder().url(source.url).build()).execute().use { response ->
                 val body = response.body?.source()
                 // La taille se mesure à la lecture : Content-Length peut manquer ou mentir.
-                response.isSuccessful && body != null && !body.request(MAX_FEED_BYTES + 1) &&
+                response.isSuccessful && body != null && !body.request(limit + 1) &&
                     saveFeedIfValid(body.readUtf8(), file)
             }
         }.getOrDefault(false)  // sans réseau, le cache précédent reste
         if (saved && isNew) added = true
-        if (saved) parsePodcastFeed(file.readText())?.let { purgeEpisodes(directory, source.id, it) }
+        if (saved) readFeed(directory, source)?.let { purgeEpisodes(directory, source.id, it) }
     }
     added
 }
@@ -136,29 +149,25 @@ class PodcastRepository(
     private val navigation: FolderNavigableRepository?,
     private val directory: File,
     private val hidden: Set<String> = emptySet(),  // podcasts décochés par le parent
+    private val loadSources: () -> List<PodcastSource> = { PODCAST_SOURCES },
 ) : StoryRepository, FolderNavigableRepository {
 
+    private var sources = PODCAST_SOURCES
     private var openSource: PodcastSource? = null
-
-    // ponytail: les flux sont relus à chaque list() (environ 1 Mo) ; les garder
-    // en mémoire si l'accueil devient lent.
-    private fun readFeed(source: PodcastSource): PodcastFeed? {
-        val file = feedFile(directory, source)
-        return if (file.exists()) parsePodcastFeed(file.readText()) else null
-    }
 
     override suspend fun list(): List<StoryItem> = withContext(Dispatchers.IO) {
         val source = openSource
         if (source != null) return@withContext episodes(source)
         val stories = delegate.list()
         if (navigation?.canNavigateBack() == true) return@withContext stories
-        stories + PODCAST_SOURCES.filterNot { it.id in hidden }.mapNotNull(::folder)
+        sources = loadSources()
+        stories + sources.filterNot { it.id in hidden }.mapNotNull(::folder)
     }
 
-    private fun folder(source: PodcastSource): StoryItem? = readFeed(source)?.let {
+    private fun folder(source: PodcastSource): StoryItem? = readFeed(directory, source)?.let {
         StoryItem(
             id = FOLDER_PREFIX + source.id,
-            title = it.title,
+            title = it.title.ifBlank { source.name },
             audioUri = "",
             imageUri = it.imageUrl,
             isFolder = true,
@@ -166,7 +175,7 @@ class PodcastRepository(
     }
 
     private fun episodes(source: PodcastSource): List<StoryItem> {
-        val feed = readFeed(source) ?: return emptyList()
+        val feed = readFeed(directory, source) ?: return emptyList()
         return feed.episodes.map {
             StoryItem(
                 id = "$FOLDER_PREFIX${source.id}:${it.guid}",
@@ -209,7 +218,7 @@ class PodcastRepository(
     }
 
     override suspend fun navigateInto(folder: StoryItem) {
-        val source = PODCAST_SOURCES.firstOrNull { FOLDER_PREFIX + it.id == folder.id }
+        val source = sources.firstOrNull { FOLDER_PREFIX + it.id == folder.id }
         if (source != null) openSource = source else navigation?.navigateInto(folder)
     }
 
