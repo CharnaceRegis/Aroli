@@ -46,6 +46,19 @@ Toggle between languages using the buttons in the top-right corner.
 - 💾 Automatic manifest updates with every action
 - 📥 Download manifest.json anytime for backup
 
+## ⚡ Generate the manifest from your files
+
+Drop your audio files (`.mp3`, `.ogg`, `.m4a`, `.wav`) in `audio/` and the covers, **with the same name**, in `images/`, then run:
+
+```bash
+node generate-manifest.js
+```
+
+- New files are added, with the file name as title and `fr` as language
+- Existing stories keep the fields you edited (title, age, folder, ...)
+- Stories whose audio file is gone are removed
+- No `npm install` needed
+
 ## 📂 Folder Structure
 
 ```
