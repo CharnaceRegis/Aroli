@@ -103,7 +103,7 @@ internal fun StoryStrip(
                                     style = MaterialTheme.typography.titleMedium,
                                     modifier = Modifier.align(Alignment.TopEnd).padding(6.dp)
                                         .background(Color(0xFF2E7D32), CircleShape).padding(horizontal = 8.dp, vertical = 2.dp)
-                                        .semantics { contentDescription = "Read" },
+                                        .semantics { contentDescription = "Lu" },
                                 )
                             }
                             if (current && !story.isFolder) {
@@ -158,7 +158,7 @@ internal fun StoryStrip(
         if (canNavigateBack) {
             Image(
                 painter = painterResource(id = R.drawable.aroli_retour_arrow),
-                contentDescription = "Back",
+                contentDescription = "Retour",
                 modifier = Modifier.fillMaxWidth().height(72.dp).clickable(onClick = onGoBack),
             )
         }

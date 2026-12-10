@@ -50,7 +50,7 @@ import com.aroli.storybox.data.ListeningHours
 import com.aroli.storybox.data.normalizeContentUrl
 import com.aroli.storybox.util.VersionInfo
 
-/** "Parent Settings" screen (PIN-gated): mode, folder, AI/age/language filters, code, quit. */
+/** "Réglages parents" screen (PIN-gated): mode, folder, AI/age/language filters, code, quit. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ParentSettingsScreen(
@@ -117,9 +117,9 @@ fun ParentSettingsScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("Parent Settings", style = MaterialTheme.typography.headlineSmall)
+            Text("Réglages parents", style = MaterialTheme.typography.headlineSmall)
             IconButton(onClick = onClose) {
-                Icon(Icons.Default.Close, contentDescription = "Close")
+                Icon(Icons.Default.Close, contentDescription = "Fermer")
             }
         }
 
@@ -140,7 +140,7 @@ fun ParentSettingsScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        if (mode == ContentMode.WEB) "Web Mode" else "Local Mode",
+                        if (mode == ContentMode.WEB) "Mode web" else "Mode local",
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     Switch(
@@ -155,7 +155,7 @@ fun ParentSettingsScreen(
                         onClick = onPickFolder,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Text("Choose Local Folder")
+                        Text("Choisir le dossier")
                     }
                     if (folderUri != null) {
                         Text(
@@ -172,9 +172,9 @@ fun ParentSettingsScreen(
                     OutlinedTextField(
                         value = contentUrlText,
                         onValueChange = { contentUrlText = it },
-                        label = { Text("Stories address (HTTPS)") },
+                        label = { Text("Adresse des histoires (HTTPS)") },
                         isError = normalizedUrl == null,
-                        supportingText = { Text("Folder holding manifest.json, audio/ and images/. Empty = default.") },
+                        supportingText = { Text("Dossier contenant manifest.json, audio/ et images/. Vide = par défaut.") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
@@ -184,16 +184,16 @@ fun ParentSettingsScreen(
                         enabled = normalizedUrl != null && normalizedUrl != contentUrl,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Text("Save Address")
+                        Text("Enregistrer l'adresse")
                     }
                     Button(
                         onClick = onManageStories,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Text("Manage Stories")
+                        Text("Gérer les histoires")
                     }
                     Text(
-                        "Use Story Manager to mark stories as AI-generated or filter by age/language",
+                        "La gestion des histoires permet de signaler celles générées par IA et de filtrer par âge ou langue",
                         style = MaterialTheme.typography.bodySmall,
                         fontSize = 9.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -214,13 +214,13 @@ fun ParentSettingsScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Children's podcasts", style = MaterialTheme.typography.bodyMedium)
+                Text("Podcasts pour enfants", style = MaterialTheme.typography.bodyMedium)
                 Switch(checked = podcastsEnabled, onCheckedChange = onPodcastsEnabledChange)
             }
             if (podcastsEnabled) {
                 TextButton(onClick = { showPodcasts = !showPodcasts }, modifier = Modifier.padding(horizontal = 4.dp)) {
                     val shownCount = podcasts.count { it.id !in hiddenPodcasts }
-                    Text("Shows: $shownCount/${podcasts.size} ${if (showPodcasts) "▲" else "▼"}")
+                    Text("Émissions : $shownCount/${podcasts.size} ${if (showPodcasts) "▲" else "▼"}")
                 }
             }
             if (podcastsEnabled && showPodcasts) {
@@ -249,7 +249,7 @@ fun ParentSettingsScreen(
                 sleepTimeoutText = text.filter(Char::isDigit).take(3)
                 onSleepTimeoutChange(sleepTimeoutText.toIntOrNull() ?: 10)
             },
-            label = { Text("Auto-sleep after (minutes)") },
+            label = { Text("Mise en veille après (minutes)") },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
@@ -265,7 +265,7 @@ fun ParentSettingsScreen(
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Text(
-                    "Maximum Volume: $maxVolumePercent%",
+                    "Volume maximum : $maxVolumePercent %",
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 Slider(
@@ -281,8 +281,8 @@ fun ParentSettingsScreen(
         // Display options
         Card(modifier = Modifier.fillMaxWidth()) {
             listOf(
-                Triple("Show battery percentage", showBatteryPercentage, onShowBatteryPercentageChange),
-                Triple("Show current time", showTimeDisplay, onShowTimeDisplayChange),
+                Triple("Afficher le niveau de batterie", showBatteryPercentage, onShowBatteryPercentageChange),
+                Triple("Afficher l'heure", showTimeDisplay, onShowTimeDisplayChange),
             ).forEach { (label, checked, onChange) ->
                 Row(
                     modifier = Modifier
@@ -310,11 +310,11 @@ fun ParentSettingsScreen(
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Text(
-                    "Daily listening time (today: $listenedMinutes min)",
+                    "Durée d'écoute par jour (aujourd'hui : $listenedMinutes min)",
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for ((minutes, label) in listOf(0 to "Unlimited", 30 to "30 min", 45 to "45 min", 60 to "1 h", 120 to "2 h")) {
+                    for ((minutes, label) in listOf(0 to "Sans limite", 30 to "30 min", 45 to "45 min", 60 to "1 h", 120 to "2 h")) {
                         FilterChip(
                             selected = dailyLimitMinutes == minutes,
                             onClick = { onDailyLimitChange(minutes) },
@@ -334,34 +334,34 @@ fun ParentSettingsScreen(
             onClick = { showChangeCodeDialog = true },
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Text("Change Parent Code")
+            Text("Changer le code parental")
         }
 
         Button(
             onClick = onCheckUpdates,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Text("Check Updates")
+            Text("Chercher une mise à jour")
         }
 
         Button(
             onClick = onClearCache,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Text("Clear Cache")
+            Text("Vider le cache")
         }
 
         Button(
             onClick = onQuitApp,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Text("Quit Application")
+            Text("Quitter l'application")
         }
 
         // Visible seulement quand Aroli est Device Owner
         if (onRemoveKiosk != null) {
             TextButton(onClick = { confirmRemoveKiosk = true }, modifier = Modifier.fillMaxWidth()) {
-                Text("Remove kiosk mode", color = MaterialTheme.colorScheme.error)
+                Text("Retirer le mode kiosque", color = MaterialTheme.colorScheme.error)
             }
         }
 
@@ -376,7 +376,7 @@ fun ParentSettingsScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(
-                    "Release Notes",
+                    "Notes de version",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -393,10 +393,10 @@ fun ParentSettingsScreen(
     if (confirmRemoveKiosk && onRemoveKiosk != null) {
         AlertDialog(
             onDismissRequest = { confirmRemoveKiosk = false },
-            title = { Text("Remove kiosk mode?") },
-            text = { Text("The phone becomes a normal phone again. Locking it again requires a computer.") },
-            confirmButton = { TextButton(onClick = onRemoveKiosk) { Text("Remove") } },
-            dismissButton = { TextButton(onClick = { confirmRemoveKiosk = false }) { Text("Cancel") } },
+            title = { Text("Retirer le mode kiosque ?") },
+            text = { Text("Le téléphone redevient un téléphone normal. Il faudra un ordinateur pour le verrouiller de nouveau.") },
+            confirmButton = { TextButton(onClick = onRemoveKiosk) { Text("Retirer") } },
+            dismissButton = { TextButton(onClick = { confirmRemoveKiosk = false }) { Text("Annuler") } },
         )
     }
 
@@ -419,20 +419,20 @@ private fun ChangeCodeDialog(onConfirm: (String) -> Unit, onDismiss: () -> Unit)
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Change Parent Code") },
+        title = { Text("Changer le code parental") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = newCode,
                     onValueChange = { newCode = it.filter(Char::isDigit).take(6) },
-                    label = { Text("New Code (6 digits)") },
+                    label = { Text("Nouveau code (6 chiffres)") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                     singleLine = true,
                 )
                 OutlinedTextField(
                     value = confirmCode,
                     onValueChange = { confirmCode = it.filter(Char::isDigit).take(6) },
-                    label = { Text("Confirm Code") },
+                    label = { Text("Confirmer le code") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                     singleLine = true,
                 )
@@ -442,12 +442,12 @@ private fun ChangeCodeDialog(onConfirm: (String) -> Unit, onDismiss: () -> Unit)
         confirmButton = {
             TextButton(onClick = {
                 when {
-                    newCode.length != 6 -> error = "Code must contain 6 digits"
-                    newCode != confirmCode -> error = "Codes do not match"
+                    newCode.length != 6 -> error = "Le code doit contenir 6 chiffres"
+                    newCode != confirmCode -> error = "Les codes ne correspondent pas"
                     else -> onConfirm(newCode)
                 }
-            }) { Text("Save") }
+            }) { Text("Enregistrer") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Annuler") } },
     )
 }

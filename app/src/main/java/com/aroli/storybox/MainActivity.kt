@@ -394,7 +394,7 @@ class MainActivity : ComponentActivity() {
                                             }
                                         } catch (e: Exception) {
                                             showUpdateChecking = false
-                                            showUpdateError = "Error: ${e.localizedMessage ?: e.message ?: "Unknown error"}"
+                                            showUpdateError = "Erreur : ${e.localizedMessage ?: e.message ?: "erreur inconnue"}"
                                             e.printStackTrace()
                                         }
                                     }

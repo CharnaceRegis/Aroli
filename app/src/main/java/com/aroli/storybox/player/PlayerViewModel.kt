@@ -209,7 +209,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                 preparedIndex = null  // so that the next tap retries
                 val offline = error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ||
                     error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT
-                val message = if (offline) "Unavailable offline" else "Can't play this story"
+                val message = if (offline) "Indisponible hors ligne" else "Impossible de lire cette histoire"
                 _uiState.update { it.copy(unavailableMessage = message) }
             }
         })
@@ -299,7 +299,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                val message = if (e is NotEnoughSpaceException) "Not enough space" else "Download failed"
+                val message = if (e is NotEnoughSpaceException) "Pas assez de place" else "Échec du téléchargement"
                 _uiState.update { it.copy(unavailableMessage = message) }
             } finally {
                 _uiState.update { it.copy(downloadingId = null) }
@@ -442,7 +442,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         } catch (e: Exception) {
             // Offline and not cached yet (GitHubContentRepository) - friendly fallback state.
             preparedIndex = null
-            _uiState.update { it.copy(unavailableMessage = "Unavailable offline") }
+            _uiState.update { it.copy(unavailableMessage = "Indisponible hors ligne") }
         }
     }
 

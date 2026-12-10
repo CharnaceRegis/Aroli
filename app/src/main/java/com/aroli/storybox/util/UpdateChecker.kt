@@ -35,18 +35,18 @@ object UpdateChecker {
 
             val response = client.newCall(request).execute()
             if (!response.isSuccessful) {
-                return@withContext UpdateInfo(false, error = "GitHub Error (${response.code})")
+                return@withContext UpdateInfo(false, error = "Erreur GitHub (${response.code})")
             }
 
             val body = response.body?.string()
             if (body.isNullOrEmpty()) {
-                return@withContext UpdateInfo(false, error = "Empty response from GitHub")
+                return@withContext UpdateInfo(false, error = "Réponse vide de GitHub")
             }
 
             val manifest = try {
                 json.decodeFromString<RemoteManifest>(body)
             } catch (e: Exception) {
-                return@withContext UpdateInfo(false, error = "Error parsing manifest")
+                return@withContext UpdateInfo(false, error = "Manifest illisible")
             }
 
             // If appVersion is missing, consider no update available
@@ -54,7 +54,7 @@ object UpdateChecker {
                 return@withContext UpdateInfo(
                     isUpdateAvailable = false,
                     latestVersion = VersionInfo.getAppVersion(context),
-                    releaseNotes = "You have the latest version",
+                    releaseNotes = "Vous avez la dernière version",
                     downloadUrl = "https://github.com/gougoul88/Aroli/releases",
                 )
             }
@@ -66,12 +66,12 @@ object UpdateChecker {
             UpdateInfo(
                 isUpdateAvailable = isUpdateAvailable,
                 latestVersion = latestVersion,
-                releaseNotes = if (isUpdateAvailable) "Version $latestVersion available" else "You have the latest version",
+                releaseNotes = if (isUpdateAvailable) "Version $latestVersion disponible" else "Vous avez la dernière version",
                 downloadUrl = "https://github.com/gougoul88/Aroli/releases",
             )
         } catch (e: Exception) {
             e.printStackTrace()
-            UpdateInfo(false, error = "Network error: ${e.localizedMessage ?: e.javaClass.simpleName}")
+            UpdateInfo(false, error = "Erreur réseau : ${e.localizedMessage ?: e.javaClass.simpleName}")
         }
     }
 

@@ -73,7 +73,7 @@ fun StoryBoxScreen(
                 isBuffering = isBuffering,
                 downloadingId = downloadingId,
                 downloadPercent = downloadPercent,
-                message = unavailableMessage ?: "No stories".takeIf { stories.isEmpty() },
+                message = unavailableMessage ?: "Aucune histoire".takeIf { stories.isEmpty() },
                 onSelect = onSelectEpisode,
                 onDownload = onDownload,
                 onOpenFolder = onOpenFolder,
@@ -121,7 +121,7 @@ fun StoryBoxScreen(
         ) {
             Image(
                 painter = painterResource(id = R.drawable.aroli_reglages_80x80),
-                contentDescription = "Parent menu",
+                contentDescription = "Menu parent",
                 modifier = Modifier
                     .size(40.dp)
                     .clickable(onClick = onOpenParentMenu),
@@ -137,7 +137,7 @@ internal fun DownloadButton(done: Boolean, percent: Int?, busy: Boolean, onDownl
     when {
         done -> Icon(
             imageVector = Icons.Filled.CheckCircle,
-            contentDescription = "Downloaded",
+            contentDescription = "Téléchargé",
             tint = Color(0xFF4CAF50),
             modifier = modifier,
         )
@@ -148,7 +148,7 @@ internal fun DownloadButton(done: Boolean, percent: Int?, busy: Boolean, onDownl
         // Reste cliquable pendant un autre téléchargement, pour que le toucher ne lance pas la lecture.
         else -> Icon(
             painter = painterResource(R.drawable.ic_download),
-            contentDescription = "Download",
+            contentDescription = "Télécharger",
             tint = MaterialTheme.colorScheme.primary.copy(alpha = if (busy) 0.35f else 1f),
             modifier = modifier.clickable(onClick = onDownload),
         )
@@ -169,7 +169,7 @@ internal fun PlaybackBadge(isPlaying: Boolean, isBuffering: Boolean, modifier: M
             isPlaying -> PlayingBars()
             else -> Icon(
                 imageVector = Icons.Filled.PlayArrow,
-                contentDescription = "Play",
+                contentDescription = "Lire",
                 tint = Color.White,
                 modifier = Modifier.size(48.dp),
             )

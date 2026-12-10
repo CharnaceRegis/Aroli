@@ -124,7 +124,7 @@ fun BatteryIndicator(showPercentage: Boolean = true) {
             // Battery image icon (with blinking effect if < 10%)
             Image(
                 painter = painterResource(id = drawableResId),
-                contentDescription = "Battery level",
+                contentDescription = "Niveau de batterie",
                 modifier = Modifier
                     .size(40.dp)
                     .let { if (percentage < 10 && !isCharging.value) it else it },

@@ -29,7 +29,7 @@ fun UpdateAvailableDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Update Available") },
+        title = { Text("Mise à jour disponible") },
         text = {
             Column(
                 modifier = Modifier
@@ -55,11 +55,11 @@ fun UpdateAvailableDialog(
                     context.startActivity(intent)
                     onDismiss()
                 }) {
-                    Text("Download")
+                    Text("Télécharger")
                 }
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Later") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Plus tard") } },
     )
 }
 
@@ -69,9 +69,9 @@ fun UpdateCheckingDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Checking Updates") },
-        text = { Text("Checking for updates...") },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        title = { Text("Mise à jour") },
+        text = { Text("Recherche d'une mise à jour...") },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Annuler") } },
     )
 }
 
@@ -82,7 +82,7 @@ fun UpdateErrorDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Error") },
+        title = { Text("Erreur") },
         text = { Text(error) },
         confirmButton = { TextButton(onClick = onDismiss) { Text("OK") } },
     )
@@ -94,8 +94,8 @@ fun NoUpdateDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("No Update") },
-        text = { Text("You already have the latest version.") },
+        title = { Text("Aucune mise à jour") },
+        text = { Text("Vous avez déjà la dernière version.") },
         confirmButton = { TextButton(onClick = onDismiss) { Text("OK") } },
     )
 }

@@ -47,12 +47,12 @@ fun ParentCodeDialog(
         AlertDialog(
             onDismissRequest = { showLostCodeDialog = false },
             title = {
-                Text("Code Recovery")
+                Text("Code oublié")
             },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
-                        "If you forgot your parent code, please visit the link below for the recovery code.",
+                        "Si vous avez oublié votre code parental, le code de secours est indiqué via le lien ci-dessous.",
                         style = MaterialTheme.typography.bodySmall,
                     )
                     // Selectable URL for copying
@@ -83,7 +83,7 @@ fun ParentCodeDialog(
         onDismissRequest = onDismiss,
         title = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Parent Code")
+                Text("Code parental")
                 Text(
                     text = "v$appVersion",
                     style = MaterialTheme.typography.bodySmall,
@@ -100,7 +100,7 @@ fun ParentCodeDialog(
                         input = it.filter(Char::isDigit).take(expectedCode.length)
                         error = false
                     },
-                    label = { Text(if (error) "Incorrect code" else "Enter code") },
+                    label = { Text(if (error) "Code incorrect" else "Saisir le code") },
                     isError = error,
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
@@ -121,7 +121,7 @@ fun ParentCodeDialog(
                             tint = MaterialTheme.colorScheme.primary,
                         )
                         Text(
-                            "Code lost ?",
+                            "Code oublié ?",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.primary,
                         )
@@ -137,9 +137,9 @@ fun ParentCodeDialog(
                     error = true
                 }
             }) {
-                Text("Confirm")
+                Text("Valider")
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Annuler") } },
     )
 }

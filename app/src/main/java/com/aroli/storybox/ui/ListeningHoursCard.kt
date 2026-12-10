@@ -30,7 +30,7 @@ import com.aroli.storybox.data.ListeningHours
 import com.aroli.storybox.data.Slot
 import com.aroli.storybox.data.isValidDay
 
-private val DAY_NAMES = listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+private val DAY_NAMES = listOf("Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche")
 
 private fun clockText(minutes: Int) = "%02d:%02d".format(minutes / 60 % 24, minutes % 60)
 
@@ -49,7 +49,7 @@ fun ListeningHoursCard(hours: ListeningHours, onChange: (ListeningHours) -> Unit
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("Listening hours", style = MaterialTheme.typography.bodyMedium)
+            Text("Plages d'écoute", style = MaterialTheme.typography.bodyMedium)
             Switch(checked = hours.enabled, onCheckedChange = null)
         }
         if (hours.enabled) {
@@ -65,7 +65,7 @@ fun ListeningHoursCard(hours: ListeningHours, onChange: (ListeningHours) -> Unit
                 ) {
                     Text(DAY_NAMES[day], style = MaterialTheme.typography.bodyMedium)
                     Text(
-                        if (slots.isEmpty()) "No listening ✎"
+                        if (slots.isEmpty()) "Pas d'écoute ✎"
                         else slots.joinToString("  ") { "${clockText(it.start)}–${clockText(it.end)}" } + " ✎",
                         style = MaterialTheme.typography.bodySmall,
                     )
@@ -109,7 +109,7 @@ private fun DayDialog(
                         TimeButton(slot.start) { time ->
                             slots = slots.mapIndexed { i, s -> if (i == index) s.copy(start = time) else s }
                         }
-                        Text("to")
+                        Text("à")
                         TimeButton(slot.end) { time ->
                             // 00:00 en fin de plage veut dire minuit
                             val end = if (time == 0) 24 * 60 else time
@@ -120,22 +120,22 @@ private fun DayDialog(
                 if (slots.size < 2) {
                     TextButton(onClick = {
                         slots = slots + (if (slots.isEmpty()) Slot(7 * 60, 20 * 60) else Slot(17 * 60, 20 * 60))
-                    }) { Text(if (slots.isEmpty()) "+ Slot" else "+ Second slot") }
+                    }) { Text(if (slots.isEmpty()) "+ Plage" else "+ Deuxième plage") }
                 } else {
-                    TextButton(onClick = { slots = slots.take(1) }) { Text("Remove second slot") }
+                    TextButton(onClick = { slots = slots.take(1) }) { Text("Retirer la deuxième plage") }
                 }
                 if (!valid) {
                     Text(
-                        "Each slot must end after it starts, and the second one must start after the first ends.",
+                        "Chaque plage doit finir après son début, et la deuxième commencer après la fin de la première.",
                         color = MaterialTheme.colorScheme.error,
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
-                TextButton(onClick = { onCopyToAll(slots) }, enabled = valid) { Text("Copy to all days") }
+                TextButton(onClick = { onCopyToAll(slots) }, enabled = valid) { Text("Copier sur tous les jours") }
             }
         },
         confirmButton = { TextButton(onClick = { onSave(slots) }, enabled = valid) { Text("OK") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Annuler") } },
     )
 }
 

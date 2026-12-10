@@ -14,48 +14,48 @@ object VersionInfo {
     }
 
     val RELEASE_NOTES = """
-        Version 1.1 (2026-10-09)
+        Version 1.1 (09/10/2026)
         
-        ✨ New Features:
-        • Maximum volume limiter - protect children's hearing with a volume cap
-        • Logarithmic volume scaling - small slider changes produce more perceptible differences
-        • Improved installation scripts (install.bat & install.sh)
-        • Interactive setup wizard for kiosk mode enrollment
-        • Auto-launch app after installation
+        ✨ Nouveautés :
+        • Limite de volume pour protéger l'audition des enfants
+        • Volume logarithmique : les petits réglages s'entendent mieux
+        • Scripts d'installation améliorés (install.bat et install.sh)
+        • Assistant de mise en place du mode kiosque
+        • Lancement automatique de l'appli après l'installation
         
-        🔧 Improvements:
-        • Volume control now uses quadratic progression for better sensitivity
-        • Installation scripts now prompt for kiosk mode setup
-        • Parent Settings includes new "Maximum Volume" slider (10-100%)
-        • Release assets on GitHub include both APK and install scripts
+        🔧 Améliorations :
+        • Réglage du volume à progression quadratique, plus précis
+        • Les scripts d'installation proposent le mode kiosque
+        • Nouveau curseur « Volume maximum » (10-100 %) dans les réglages parents
+        • L'APK et les scripts d'installation sont publiés sur GitHub
         
-        📦 Technical:
-        • Player volume now capped at app level (independent of device volume)
-        • AppSettings.kt: Added maxVolumePercent preference
-        • PlayerViewModel: Logarithmic volume formula (percent/100)²
+        📦 Technique :
+        • Volume plafonné dans l'appli (indépendant du volume du téléphone)
+        • AppSettings.kt : préférence maxVolumePercent
+        • PlayerViewModel : formule de volume (pourcent/100)²
         
         ---
         
-        Version 1.0 (2026-09-29)
+        Version 1.0 (29/09/2026)
         
-        ✨ Features:
-        • Kiosk mode with Device Owner support (no unpin gesture)
-        • PIN-protected parent menu (default code: 000000, backup code: 568749)
-        • AI story filter with age-based recommendations
-        • Web mode (GitHub) and Local folder content support
-        • Tap-to-play story interface
-        • Dark theme for night-time viewing
+        ✨ Fonctions :
+        • Mode kiosque avec Device Owner (aucun geste pour en sortir)
+        • Menu parent protégé par un code (par défaut : 000000, secours : 568749)
+        • Filtre des histoires générées par IA, recommandations selon l'âge
+        • Contenu web (GitHub) ou dossier local
+        • Une touche sur l'image pour écouter
+        • Thème sombre pour le soir
         
-        🔧 Settings:
-        • Change parent PIN code
-        • Enable/disable AI-generated stories
-        • Set child's age for content filtering
-        • Clear cache
+        🔧 Réglages :
+        • Changer le code parental
+        • Afficher ou non les histoires générées par IA
+        • Âge de l'enfant pour filtrer le contenu
+        • Vider le cache
         
-        🎨 Interface:
-        • Full-screen kiosk interface
-        • No system navigation available
-        • Large touch targets for kids
+        🎨 Interface :
+        • Plein écran en mode kiosque
+        • Navigation système inaccessible
+        • Grandes zones tactiles pour les enfants
     """.trimIndent()
 }
 

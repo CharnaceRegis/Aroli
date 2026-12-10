@@ -38,7 +38,7 @@ fun SleepModeScreen(onWake: () -> Unit) {
             ) {
                 Image(
                     painter = painterResource(id = R.drawable.timeout),
-                    contentDescription = "Sleep mode - tap to wake",
+                    contentDescription = "Mode veille : toucher pour réveiller",
                     modifier = Modifier.size(300.dp),
                 )
             }
