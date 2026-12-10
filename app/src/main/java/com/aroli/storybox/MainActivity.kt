@@ -330,6 +330,14 @@ class MainActivity : ComponentActivity() {
                                         finishAndRemoveTask()
                                     }
                                 },
+                                onRemoveKiosk = if (isDeviceOwner()) {
+                                    {
+                                        removeDeviceOwner()
+                                        finishAndRemoveTask()
+                                    }
+                                } else {
+                                    null
+                                },
                                 onClose = { 
                                     showSettings = false
                                     lastInteractionTime = System.currentTimeMillis()
@@ -504,6 +512,23 @@ class MainActivity : ComponentActivity() {
             addCategory(Intent.CATEGORY_DEFAULT)
         }
         dpm.addPersistentPreferredActivity(admin, home, ComponentName(this, MainActivity::class.java))
+    }
+
+    private fun isDeviceOwner(): Boolean =
+        getSystemService(DevicePolicyManager::class.java)?.isDeviceOwnerApp(packageName) == true
+
+    /** Renonce au Device Owner : sans cela, seule une réinitialisation d'usine libère le téléphone. */
+    @Suppress("DEPRECATION")
+    private fun removeDeviceOwner() {
+        val dpm = getSystemService(DevicePolicyManager::class.java) ?: return
+        if (!dpm.isDeviceOwnerApp(packageName)) return
+        releaseHomeIfDeviceOwner()
+        try {
+            stopLockTask()
+        } catch (e: RuntimeException) {
+            // Pas épinglé, ou refus du système : cela ne doit pas empêcher de renoncer.
+        }
+        dpm.clearDeviceOwnerApp(packageName)
     }
 
     private fun releaseHomeIfDeviceOwner() {

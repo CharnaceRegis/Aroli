@@ -74,6 +74,7 @@ fun ParentSettingsScreen(
     onManageStories: () -> Unit,
     onChangeCode: (String) -> Unit,
     onQuitApp: () -> Unit,
+    onRemoveKiosk: (() -> Unit)?,
     onClose: () -> Unit,
     folderUri: String?,
     contentUrl: String,
@@ -90,6 +91,7 @@ fun ParentSettingsScreen(
     var sleepTimeoutText by remember(sleepTimeoutMinutes) { mutableStateOf(sleepTimeoutMinutes.toString()) }
 
     var showPodcasts by remember { mutableStateOf(false) }
+    var confirmRemoveKiosk by remember { mutableStateOf(false) }
 
     // Le menu parent s'affiche en portrait ; le reste de l'appli reprend son orientation à la fermeture
     val activity = LocalContext.current as? Activity
@@ -355,6 +357,13 @@ fun ParentSettingsScreen(
             Text("Quit Application")
         }
 
+        // Visible seulement quand Aroli est Device Owner
+        if (onRemoveKiosk != null) {
+            TextButton(onClick = { confirmRemoveKiosk = true }, modifier = Modifier.fillMaxWidth()) {
+                Text("Remove kiosk mode", color = MaterialTheme.colorScheme.error)
+            }
+        }
+
         // Release notes section
         Card(
             modifier = Modifier.fillMaxWidth(),
@@ -378,6 +387,16 @@ fun ParentSettingsScreen(
                 )
             }
         }
+    }
+
+    if (confirmRemoveKiosk && onRemoveKiosk != null) {
+        AlertDialog(
+            onDismissRequest = { confirmRemoveKiosk = false },
+            title = { Text("Remove kiosk mode?") },
+            text = { Text("The phone becomes a normal phone again. Locking it again requires a computer.") },
+            confirmButton = { TextButton(onClick = onRemoveKiosk) { Text("Remove") } },
+            dismissButton = { TextButton(onClick = { confirmRemoveKiosk = false }) { Text("Cancel") } },
+        )
     }
 
     if (showChangeCodeDialog) {
