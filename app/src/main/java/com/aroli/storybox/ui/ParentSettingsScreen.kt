@@ -91,6 +91,7 @@ fun ParentSettingsScreen(
     val normalizedUrl = normalizeContentUrl(contentUrlText)
     var sleepTimeoutText by remember(sleepTimeoutMinutes) { mutableStateOf(sleepTimeoutMinutes.toString()) }
 
+    var showWifi by remember { mutableStateOf(false) }
     var showPodcasts by remember { mutableStateOf(false) }
     var confirmRemoveKiosk by remember { mutableStateOf(false) }
 
@@ -338,6 +339,13 @@ fun ParentSettingsScreen(
         }
 
         Button(
+            onClick = { showWifi = true },
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text("Wi-Fi")
+        }
+
+        Button(
             onClick = onCheckUpdates,
             modifier = Modifier.fillMaxWidth(),
         ) {
@@ -388,6 +396,10 @@ fun ParentSettingsScreen(
                 )
             }
         }
+    }
+
+    if (showWifi) {
+        WifiDialog(onDismiss = { showWifi = false })
     }
 
     if (confirmRemoveKiosk && onRemoveKiosk != null) {

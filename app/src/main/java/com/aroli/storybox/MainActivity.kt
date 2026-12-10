@@ -43,6 +43,7 @@ import com.aroli.storybox.data.PODCAST_SOURCES
 import com.aroli.storybox.data.podcastName
 import com.aroli.storybox.data.podcastSources
 import com.aroli.storybox.data.refreshPodcastFeeds
+import com.aroli.storybox.data.releaseWifiLocationPermission
 import com.aroli.storybox.player.PlayerViewModel
 import com.aroli.storybox.ui.NoUpdateDialog
 import com.aroli.storybox.ui.NightModeScreen
@@ -544,6 +545,7 @@ class MainActivity : ComponentActivity() {
     private fun removeDeviceOwner() {
         val dpm = getSystemService(DevicePolicyManager::class.java) ?: return
         if (!dpm.isDeviceOwnerApp(packageName)) return
+        releaseWifiLocationPermission(this)
         releaseHomeIfDeviceOwner()
         try {
             stopLockTask()
