@@ -1,5 +1,7 @@
 package com.aroli.storybox
 
+import androidx.compose.ui.Alignment
+import com.aroli.storybox.ui.TimeWarningBanner
 import android.app.admin.DevicePolicyManager
 import android.content.ComponentName
 import android.content.Intent
@@ -57,7 +59,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import java.io.File
-import java.time.LocalTime
 
 // Night-time eye comfort: black background, gray arrows/text.
 private val NightColorScheme = darkColorScheme(
@@ -68,26 +69,6 @@ private val NightColorScheme = darkColorScheme(
     primary = Color.Gray,
     onPrimary = Color.Black,
 )
-
-/** Check if current time falls within night mode range */
-private fun isNightModeActive(enabled: Boolean, startTime: String, endTime: String): Boolean {
-    if (!enabled) return false
-    
-    try {
-        val currentTime = LocalTime.now()
-        val start = LocalTime.parse(startTime)
-        val end = LocalTime.parse(endTime)
-        
-        // Handle wrapping time (e.g., 21:00 to 07:00)
-        return if (start.isBefore(end)) {
-            currentTime.isAfter(start) && currentTime.isBefore(end)
-        } else {
-            currentTime.isAfter(start) || currentTime.isBefore(end)
-        }
-    } catch (e: Exception) {
-        return false
-    }
-}
 
 class MainActivity : ComponentActivity() {
 
@@ -187,6 +168,11 @@ class MainActivity : ComponentActivity() {
                     val parentCode by appSettings.parentCode.collectAsStateWithLifecycle(initialValue = DEFAULT_PARENT_CODE)
                     val uiState by playerViewModel.uiState.collectAsStateWithLifecycle()
 
+                    val blocked by playerViewModel.blocked.collectAsStateWithLifecycle()
+                    val listenedMs by playerViewModel.listenedMs.collectAsStateWithLifecycle()
+                    val remaining by playerViewModel.remaining.collectAsStateWithLifecycle()
+                    val dailyLimitMinutes by appSettings.dailyLimitMinutes.collectAsStateWithLifecycle(initialValue = 0)
+
                     var showSettings by remember { mutableStateOf(false) }
                     var showCodeDialog by remember { mutableStateOf(false) }
                     var showManageStories by remember { mutableStateOf(false) }
@@ -194,7 +180,6 @@ class MainActivity : ComponentActivity() {
                     var manageStoriesLoading by remember { mutableStateOf(false) }
                     var forceReloadKey by remember { mutableStateOf(0) }
                     var showSleepMode by remember { mutableStateOf(false) }
-                    var showNightMode by remember { mutableStateOf(isNightModeActive(nightModeEnabled, nightModeStart, nightModeEnd)) }
                     var lastInteractionTime by remember { mutableStateOf(System.currentTimeMillis()) }
                     var sleepCheckTimer by remember { mutableStateOf(0L) }  // Track sleep check cycles
                     var currentTime by remember { mutableStateOf("") }  // Current time display string
@@ -232,14 +217,6 @@ class MainActivity : ComponentActivity() {
                     // Update check timer on state changes (triggers recomposition of sleep effect)
                     LaunchedEffect(showSettings, showCodeDialog) {
                         sleepCheckTimer = System.currentTimeMillis()
-                    }
-
-                    // Check night mode status periodically (every minute)
-                    LaunchedEffect(nightModeEnabled, nightModeStart, nightModeEnd) {
-                        while (true) {
-                            showNightMode = isNightModeActive(nightModeEnabled, nightModeStart, nightModeEnd)
-                            delay(60000)  // Check every minute
-                        }
                     }
 
                     // Update checker states
@@ -325,6 +302,9 @@ class MainActivity : ComponentActivity() {
                                 onSleepTimeoutChange = { minutes -> lifecycleScope.launch { appSettings.setSleepTimeoutMinutes(minutes) } },
                                 showBatteryPercentage = showBatteryPercentage,
                                 onShowBatteryPercentageChange = { show -> lifecycleScope.launch { appSettings.setShowBatteryPercentage(show) } },
+                                dailyLimitMinutes = dailyLimitMinutes,
+                                onDailyLimitChange = { minutes -> lifecycleScope.launch { appSettings.setDailyLimitMinutes(minutes) } },
+                                listenedMinutes = (listenedMs / 60_000).toInt(),
                                 nightModeEnabled = nightModeEnabled,
                                 onNightModeEnabledChange = { enabled -> lifecycleScope.launch { appSettings.setNightModeEnabled(enabled) } },
                                 nightModeStart = nightModeStart,
@@ -352,8 +332,6 @@ class MainActivity : ComponentActivity() {
                                 },
                                 onClose = { 
                                     showSettings = false
-                                    // Recalculate night mode immediately after closing settings
-                                    showNightMode = isNightModeActive(nightModeEnabled, nightModeStart, nightModeEnd)
                                     lastInteractionTime = System.currentTimeMillis()
                                 },
                                 folderUri = folderUri,
@@ -390,7 +368,7 @@ class MainActivity : ComponentActivity() {
                                     }
                                 },
                             )
-                        } else if (showNightMode) {
+                        } else if (blocked == true) {
                             NightModeScreen(
                                 showBatteryPercentage = showBatteryPercentage,
                                 onOpenParentMenu = { 
@@ -398,7 +376,7 @@ class MainActivity : ComponentActivity() {
                                     showCodeDialog = true 
                                 },
                             )
-                        } else if (uiState.isLoading) {
+                        } else if (uiState.isLoading || blocked == null) {
                             // Show loading screen while stories are being loaded
                             LoadingScreen()
                         } else {
@@ -449,6 +427,15 @@ class MainActivity : ComponentActivity() {
                                 showBatteryPercentage = showBatteryPercentage,
                                 showTimeDisplay = showTimeDisplay,
                                 currentTime = currentTime,
+                            )
+                        }
+
+                        if (!showSettings && !showManageStories) {
+                            TimeWarningBanner(
+                                remainingMinutes = remaining,
+                                blocked = blocked == true,
+                                isPlaying = uiState.isPlaying,
+                                modifier = Modifier.align(Alignment.TopCenter),
                             )
                         }
 

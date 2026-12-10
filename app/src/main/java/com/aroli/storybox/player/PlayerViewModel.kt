@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.media.AudioManager
+import android.os.SystemClock
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.annotation.OptIn
@@ -17,7 +18,13 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
+import com.aroli.storybox.data.AppSettings
 import com.aroli.storybox.data.StoryItem
+import com.aroli.storybox.data.isInWindow
+import com.aroli.storybox.data.positionToKeep
+import com.aroli.storybox.data.remainingMinutes
+import com.aroli.storybox.data.isQuotaReached
+import com.aroli.storybox.data.listenedToday
 import com.aroli.storybox.data.StoryRepository
 import com.aroli.storybox.data.FolderNavigableRepository
 import com.aroli.storybox.data.FilteredStoryRepository
@@ -25,11 +32,23 @@ import com.aroli.storybox.data.NotEnoughSpaceException
 import com.aroli.storybox.data.PodcastRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.time.LocalDate
+import java.time.LocalTime
 import kotlin.math.pow
 
 data class PlayerUiState(
@@ -49,6 +68,11 @@ data class PlayerUiState(
 @OptIn(UnstableApi::class)
 class PlayerViewModel(application: Application) : AndroidViewModel(application) {
 
+    private companion object {
+        const val GRACE_MS = 5 * 60_000L
+        const val FADE_STEPS = 10
+    }
+
     private var repository: StoryRepository? = null
     private var folderNavigableRepository: FolderNavigableRepository? = null  // For folder navigation (local SAF or web virtual folders)
 
@@ -65,6 +89,33 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
 
     private val _uiState = MutableStateFlow(PlayerUiState())
     val uiState: StateFlow<PlayerUiState> = _uiState.asStateFlow()
+
+    private val settings = AppSettings(application)
+
+    private var listeningJob: Job? = null
+
+    /** Date et heure, relues toutes les 10 s : plage horaire et remise à zéro à minuit. */
+    private val clock = flow {
+        while (true) {
+            emit(LocalDate.now().toString() to LocalTime.now())
+            delay(10_000)
+        }
+    }
+
+    val listenedMs: StateFlow<Long> = combine(settings.listening, clock) { (date, ms), (day, _) -> listenedToday(date, ms, day) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, 0L)
+
+    private val quotaReached = combine(settings.dailyLimitMinutes, settings.listening, clock) { limit, (date, ms), (day, _) ->
+        isQuotaReached(limit, listenedToday(date, ms, day))
+    }
+
+    private val inNightWindow = combine(settings.nightModeEnabled, settings.nightModeStart, settings.nightModeEnd, clock) { enabled, start, end, (_, now) ->
+        enabled && isInWindow(now, start, end)
+    }
+
+    /** Plage horaire ou temps du jour épuisé. Null tant que les réglages ne sont pas lus : rien ne démarre avant. */
+    val blocked: StateFlow<Boolean?> = combine(quotaReached, inNightWindow) { quota, night -> quota || night }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     // The default 2.5s buffer-before-play threshold was the main cause of a perceived delay with local files.
     // ponytail: podcasts stream with the same short threshold; raise it for them if Wi-Fi playback stutters.
@@ -97,11 +148,21 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    /** Minutes avant le blocage, pour prévenir l'enfant. Null si rien ne limite. */
+    val remaining: StateFlow<Long?> = combine(
+        settings.dailyLimitMinutes, listenedMs, settings.nightModeEnabled, settings.nightModeStart, clock,
+    ) { limit, listened, night, start, (_, now) -> remainingMinutes(limit, listened, now, night, start) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
     init {
+        viewModelScope.launch {
+            blocked.map { it == true }.distinctUntilChanged().collectLatest { if (it) stopAfterGrace() }
+        }
         application.registerReceiver(noisyReceiver, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY))
         player.addListener(object : Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 _uiState.update { it.copy(isPlaying = isPlaying) }
+                countListening(isPlaying)
             }
 
             override fun onEvents(p: Player, events: Player.Events) {
@@ -119,6 +180,53 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                 _uiState.update { it.copy(unavailableMessage = message) }
             }
         })
+    }
+
+    /** Laisse 5 min à l'histoire en cours, puis baisse le son sur 10 s et met en pause. */
+    private suspend fun stopAfterGrace() {
+        val fadeAt = SystemClock.elapsedRealtime() + GRACE_MS - FADE_STEPS * 1_000
+        while (SystemClock.elapsedRealtime() < fadeAt) delay(1_000)
+        try {
+            for (step in FADE_STEPS downTo 1) {
+                player.volume = volumeFor(maxVolumePercent) * step / FADE_STEPS
+                delay(1_000)
+            }
+            player.pause()
+        } finally {
+            player.volume = volumeFor(maxVolumePercent)
+        }
+    }
+
+    private suspend fun rememberPosition() {
+        val id = player.currentMediaItem?.mediaId ?: return
+        // En chargement, la position n'est pas fiable : la dernière enregistrée reste.
+        if (player.playbackState != Player.STATE_READY && player.playbackState != Player.STATE_ENDED) return
+        val ended = player.playbackState == Player.STATE_ENDED
+        settings.setPosition(id, if (ended) 0L else positionToKeep(player.currentPosition, player.duration))
+    }
+
+    /** Compte le temps où le son joue, écran allumé ou non, et l'enregistre toutes les 5 s et à l'arrêt. */
+    private fun countListening(isPlaying: Boolean) {
+        listeningJob?.cancel()
+        if (!isPlaying) return
+        listeningJob = viewModelScope.launch {
+            var last = SystemClock.elapsedRealtime()
+            suspend fun save() {
+                val now = SystemClock.elapsedRealtime()
+                val elapsed = now - last
+                last = now
+                settings.addListening(LocalDate.now().toString(), elapsed)
+                rememberPosition()
+            }
+            try {
+                while (true) {
+                    delay(5_000)
+                    save()
+                }
+            } finally {
+                withContext(NonCancellable) { save() }
+            }
+        }
     }
 
     /** Toucher un épisode : le lance, ou met en pause s'il joue déjà. */
@@ -141,8 +249,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                 _uiState.update { state ->
                     state.copy(stories = state.stories.map { if (it.id == item.id) it.copy(isDownloaded = true) else it })
                 }
-                // Préparé en flux et pas commencé : le prochain toucher prendra le fichier.
-                if (_uiState.value.loadedId == item.id && !player.isPlaying && player.currentPosition == 0L) {
+                // Préparé en flux et à l'arrêt : le prochain toucher prendra le fichier.
+                if (_uiState.value.loadedId == item.id && !player.isPlaying) {
                     preparedIndex = null
                 }
             } catch (e: CancellationException) {
@@ -168,7 +276,13 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             val index = startIndex.coerceIn(0, (stories.size - 1).coerceAtLeast(0))
             val canNavigateBack = folderNavigableRepository?.canNavigateBack() ?: false
             _uiState.update { it.copy(stories = stories, currentIndex = index, isLoading = false, canNavigateBack = canNavigateBack) }  // Mark loading complete
-            if (stories.isNotEmpty()) preparePlayback(index)
+            // Fermer le menu parent recharge la liste : l'histoire en cours ne doit pas s'arrêter pour autant.
+            // ponytail: elle joue jusqu'au bout même si le parent vient de la retirer.
+            if (player.isPlaying) {
+                preparedIndex = index.takeIf { stories.getOrNull(it)?.id == player.currentMediaItem?.mediaId }
+            } else if (stories.isNotEmpty()) {
+                preparePlayback(index)
+            }
         }
     }
 
@@ -190,6 +304,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     /** Prepares the current item on-demand if it wasn't already (e.g. right after entering a folder), then toggles play/pause. */
     fun togglePlayPause() {
         val index = _uiState.value.currentIndex
+        // Hors des horaires ou temps épuisé : on peut mettre en pause, plus rien démarrer.
+        if (blocked.value != false && !player.isPlaying) return
         if (preparedIndex != index) {
             viewModelScope.launch {
                 preparePlayback(index)
@@ -210,9 +326,10 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         maxVolumePercent = percent.coerceIn(0, 100)
         // Apply quadratic progression: (percent/100)^2 for more perceptible changes at lower volumes.
         // 100% -> 1.0, 50% -> 0.25 (4x quieter), 30% -> 0.09 (11x quieter), 10% -> 0.01 (100x quieter)
-        val logVolume = (maxVolumePercent / 100f).pow(2)
-        player.volume = logVolume
+        player.volume = volumeFor(maxVolumePercent)
     }
+
+    private fun volumeFor(percent: Int): Float = (percent / 100f).pow(2)
 
     fun next() = navigate(+1)
 
@@ -265,8 +382,11 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         if (item.isFolder) return
         try {
             val uri = repo.resolvePlayableUri(item)
+            rememberPosition()  // de l'histoire qu'on quitte
+            val startAt = settings.position(item.id)
+            if (_uiState.value.currentIndex != index) return  // on est déjà passé à une autre
             _uiState.update { it.copy(unavailableMessage = null, loadedId = item.id) }
-            player.setMediaItem(MediaItem.fromUri(uri))
+            player.setMediaItem(MediaItem.Builder().setUri(uri).setMediaId(item.id).build(), startAt)
             player.prepare()
             // Wait for a tap on the cover image (onTogglePlayPause) instead of auto-playing.
             player.playWhenReady = false

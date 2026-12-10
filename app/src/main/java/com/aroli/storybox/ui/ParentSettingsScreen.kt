@@ -1,5 +1,7 @@
 package com.aroli.storybox.ui
 
+import androidx.compose.material3.RadioButton
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -48,6 +50,9 @@ fun ParentSettingsScreen(
     onSleepTimeoutChange: (Int) -> Unit,
     showBatteryPercentage: Boolean,
     onShowBatteryPercentageChange: (Boolean) -> Unit,
+    dailyLimitMinutes: Int,
+    onDailyLimitChange: (Int) -> Unit,
+    listenedMinutes: Int,
     nightModeEnabled: Boolean,
     onNightModeEnabledChange: (Boolean) -> Unit,
     nightModeStart: String,
@@ -301,6 +306,35 @@ fun ParentSettingsScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 8.dp),
                 )
+            }
+        }
+
+        // Durée d'écoute par jour
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text("Daily listening time", style = MaterialTheme.typography.bodySmall)
+                Text(
+                    "Listened today: $listenedMinutes min. When time is up, the current story gets 5 more minutes.",
+                    style = MaterialTheme.typography.bodySmall,
+                    fontSize = 9.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                for ((minutes, label) in listOf(0 to "Unlimited", 30 to "30 min", 45 to "45 min", 60 to "1 h", 120 to "2 h")) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().clickable { onDailyLimitChange(minutes) },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(selected = dailyLimitMinutes == minutes, onClick = { onDailyLimitChange(minutes) })
+                        Text(label, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
             }
         }
 

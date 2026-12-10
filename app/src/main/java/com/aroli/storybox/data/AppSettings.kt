@@ -4,10 +4,12 @@ import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.io.File
 
@@ -43,6 +45,9 @@ class AppSettings(private val context: Context) {
         val NIGHT_MODE_END = stringPreferencesKey("night_mode_end")  // Night mode end time (default "07:00")
         val SHOW_TIME_DISPLAY = booleanPreferencesKey("show_time_display")  // Show/hide time display (default true)
         val MAX_VOLUME_PERCENT = intPreferencesKey("max_volume_percent")  // Parental volume cap, 0-100 (default 100 = no cap)
+        val DAILY_LIMIT_MINUTES = intPreferencesKey("daily_limit_minutes")  // 0 = unlimited
+        val LISTENED_DATE = stringPreferencesKey("listened_date")
+        val LISTENED_MS = longPreferencesKey("listened_ms")
         val PODCASTS_ENABLED = booleanPreferencesKey("podcasts_enabled")  // Off by default
         val SELECTED_STORY_IDS = stringSetPreferencesKey("selected_story_ids")  // Web mode: parent-picked subset. Key absent = not configured yet (show all).
     }
@@ -81,6 +86,33 @@ class AppSettings(private val context: Context) {
     val selectedStoryIds: Flow<Set<String>?> = context.dataStore.data.map { it[Keys.SELECTED_STORY_IDS] }
 
     val podcastsEnabled: Flow<Boolean> = context.dataStore.data.map { it[Keys.PODCASTS_ENABLED] ?: false }
+
+    val dailyLimitMinutes: Flow<Int> = context.dataStore.data.map { it[Keys.DAILY_LIMIT_MINUTES] ?: 0 }
+
+    /** Date et temps écouté, tels qu'enregistrés : à lire avec [listenedToday]. */
+    val listening: Flow<Pair<String?, Long>> = context.dataStore.data.map { it[Keys.LISTENED_DATE] to (it[Keys.LISTENED_MS] ?: 0L) }
+
+    suspend fun setDailyLimitMinutes(minutes: Int) {
+        context.dataStore.edit { it[Keys.DAILY_LIMIT_MINUTES] = minutes }
+    }
+
+    // ponytail: une clé par histoire commencée, jamais purgée pour les épisodes disparus.
+    suspend fun position(storyId: String): Long =
+        context.dataStore.data.first()[longPreferencesKey("position_$storyId")] ?: 0L
+
+    suspend fun setPosition(storyId: String, ms: Long) {
+        context.dataStore.edit {
+            val key = longPreferencesKey("position_$storyId")
+            if (ms > 0) it[key] = ms else it.remove(key)
+        }
+    }
+
+    suspend fun addListening(today: String, ms: Long) {
+        context.dataStore.edit {
+            it[Keys.LISTENED_MS] = listenedToday(it[Keys.LISTENED_DATE], it[Keys.LISTENED_MS] ?: 0L, today) + ms
+            it[Keys.LISTENED_DATE] = today
+        }
+    }
 
     suspend fun setPodcastsEnabled(enabled: Boolean) {
         context.dataStore.edit { it[Keys.PODCASTS_ENABLED] = enabled }
