@@ -45,7 +45,6 @@ import com.aroli.storybox.data.podcastSources
 import com.aroli.storybox.data.refreshPodcastFeeds
 import com.aroli.storybox.data.releaseWifiLocationPermission
 import com.aroli.storybox.player.PlayerViewModel
-import com.aroli.storybox.ui.NoUpdateDialog
 import com.aroli.storybox.ui.NightModeScreen
 import com.aroli.storybox.ui.ManageStoriesScreen
 import com.aroli.storybox.ui.ParentCodeDialog
@@ -53,10 +52,6 @@ import com.aroli.storybox.ui.ParentSettingsScreen
 import com.aroli.storybox.ui.LoadingScreen
 import com.aroli.storybox.ui.SleepModeScreen
 import com.aroli.storybox.ui.StoryBoxScreen
-import com.aroli.storybox.ui.UpdateAvailableDialog
-import com.aroli.storybox.ui.UpdateCheckingDialog
-import com.aroli.storybox.ui.UpdateErrorDialog
-import com.aroli.storybox.util.UpdateChecker
 import com.aroli.storybox.util.VersionInfo
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -230,15 +225,6 @@ class MainActivity : ComponentActivity() {
                         sleepCheckTimer = System.currentTimeMillis()
                     }
 
-                    // Update checker states
-                    var showUpdateChecking by remember { mutableStateOf(false) }
-                    var showUpdateAvailable by remember { mutableStateOf(false) }
-                    var showNoUpdate by remember { mutableStateOf(false) }
-                    var showUpdateError by remember { mutableStateOf<String?>(null) }
-                    var latestVersion by remember { mutableStateOf<String?>(null) }
-                    var releaseNotes by remember { mutableStateOf<String?>(null) }
-                    var downloadUrl by remember { mutableStateOf<String?>(null) }
-
                     // (Re)loads the active repository whenever mode/folder/filters change, restoring the last bookmark.
                     LaunchedEffect(mode, folderUri, contentUrl, storyLanguage, selectedStoryIds, podcastsEnabled, hiddenPodcasts, forceReloadKey) {
                         val repository = buildRepository(
@@ -372,34 +358,6 @@ class MainActivity : ComponentActivity() {
                                 podcasts = parentPodcasts,
                                 onPodcastShownChange = { id, shown -> lifecycleScope.launch { appSettings.setPodcastShown(id, shown) } },
                                 onPodcastsEnabledChange = { enabled -> lifecycleScope.launch { appSettings.setPodcastsEnabled(enabled) } },
-                                onCheckUpdates = {
-                                    showUpdateChecking = true
-                                    lifecycleScope.launch {
-                                        try {
-                                            val updateInfo = UpdateChecker.checkForUpdates(this@MainActivity)
-                                            showUpdateChecking = false
-
-                                            when {
-                                                updateInfo.error != null -> {
-                                                    showUpdateError = updateInfo.error
-                                                }
-                                                updateInfo.isUpdateAvailable -> {
-                                                    latestVersion = updateInfo.latestVersion
-                                                    releaseNotes = updateInfo.releaseNotes
-                                                    downloadUrl = updateInfo.downloadUrl
-                                                    showUpdateAvailable = true
-                                                }
-                                                else -> {
-                                                    showNoUpdate = true
-                                                }
-                                            }
-                                        } catch (e: Exception) {
-                                            showUpdateChecking = false
-                                            showUpdateError = "Erreur : ${e.localizedMessage ?: e.message ?: "erreur inconnue"}"
-                                            e.printStackTrace()
-                                        }
-                                    }
-                                },
                             )
                         } else if (blocked == true) {
                             NightModeScreen(
@@ -478,27 +436,6 @@ class MainActivity : ComponentActivity() {
                             )
                         }
 
-                        // Update dialogs
-                        if (showUpdateChecking) {
-                            UpdateCheckingDialog(onDismiss = { showUpdateChecking = false })
-                        }
-                        if (showUpdateAvailable && latestVersion != null) {
-                            UpdateAvailableDialog(
-                                latestVersion = latestVersion!!,
-                                releaseNotes = releaseNotes,
-                                downloadUrl = downloadUrl,
-                                onDismiss = { showUpdateAvailable = false },
-                            )
-                        }
-                        if (showNoUpdate) {
-                            NoUpdateDialog(onDismiss = { showNoUpdate = false })
-                        }
-                        if (showUpdateError != null) {
-                            UpdateErrorDialog(
-                                error = showUpdateError!!,
-                                onDismiss = { showUpdateError = null },
-                            )
-                        }
                     }
                 }
             }

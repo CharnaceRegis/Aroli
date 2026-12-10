@@ -26,7 +26,6 @@ Aroli is a secure, kid-friendly story playback application designed for Android 
 - ✋ **Large Touch Targets** - Easy tapping for small hands
 - 🎯 **Tap-to-Play** - One tap plays stories, auto-play disabled
 - 💤 **Sleep Mode** - Auto-locks screen after inactivity (configurable)
-- 📦 **Automatic Updates** - Check for new versions via GitHub
 
 ### Screenshots
 
@@ -219,7 +218,6 @@ adb shell am start -n com.aroli.storybox/.MainActivity
 
 #### 4. **Actions**
 - **Change Parent Code**: Set a new 6-digit PIN (default: `000000`, backup: `568749`)
-- **Check Updates**: Look for new app versions on GitHub
 - **Clear Cache**: Remove downloaded stories and manifests
 - **Quit Application**: Exit kiosk mode (requires original parent code)
 
@@ -294,7 +292,6 @@ Aroli/
 │   │   │   ├── FilteredStoryRepository.kt
 │   │   │   └── AppSettings.kt           # Preferences
 │   │   └── util/                        # Utilities
-│   │       ├── UpdateChecker.kt         # Version checking
 │   │       └── VersionInfo.kt           # App metadata
 │   ├── res/
 │   │   ├── mipmap/                      # App icons
@@ -454,7 +451,6 @@ Aroli est une application sécurisée de lecture de contes adaptée aux enfants,
 - 🎨 **Thème Sombre Adapté aux Enfants** - Confortable pour une visualisation prolongée
 - ✋ **Grandes Zones de Toucher** - Facile à taper pour les petites mains
 - 🎯 **Appui pour Lire** - Une seule tape pour lire, lecture automatique désactivée
-- 📦 **Mises à Jour Automatiques** - Vérifier les nouvelles versions via GitHub
 
 ### Captures d'Écran
 
@@ -594,7 +590,6 @@ adb shell am start -n com.aroli.storybox/.MainActivity
 
 #### 4. **Actions**
 - **Changer le Code Parent**: Définir un nouveau code PIN à 6 chiffres (défaut : `000000`, secours : `568749`)
-- **Vérifier les Mises à Jour**: Chercher les nouvelles versions sur GitHub
 - **Effacer le Cache**: Supprimer les histoires téléchargées et les manifestes
 - **Quitter l'Application**: Quitter le mode kiosque (nécessite le code parent)
 
@@ -681,7 +676,6 @@ Aroli/
 │   │   │   ├── FilteredStoryRepository.kt
 │   │   │   └── AppSettings.kt           # Préférences
 │   │   └── util/                        # Utilitaires
-│   │       ├── UpdateChecker.kt         # Vérification de version
 │   │       └── VersionInfo.kt           # Métadonnées de l'app
 │   ├── res/
 │   │   ├── mipmap/                      # Icônes de l'application

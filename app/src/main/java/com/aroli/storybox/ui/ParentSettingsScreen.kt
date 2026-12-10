@@ -79,7 +79,6 @@ fun ParentSettingsScreen(
     folderUri: String?,
     contentUrl: String,
     onContentUrlChange: (String) -> Unit,
-    onCheckUpdates: () -> Unit,
     podcastsEnabled: Boolean,
     onPodcastsEnabledChange: (Boolean) -> Unit,
     hiddenPodcasts: Set<String>,
@@ -343,13 +342,6 @@ fun ParentSettingsScreen(
             modifier = Modifier.fillMaxWidth(),
         ) {
             Text("Wi-Fi")
-        }
-
-        Button(
-            onClick = onCheckUpdates,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text("Chercher une mise à jour")
         }
 
         Button(
