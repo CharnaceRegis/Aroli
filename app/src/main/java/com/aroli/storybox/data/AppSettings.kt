@@ -43,6 +43,7 @@ class AppSettings(private val context: Context) {
         val NIGHT_MODE_ENABLED = booleanPreferencesKey("night_mode_enabled")  // Enable/disable night mode (default false)
         val NIGHT_MODE_START = stringPreferencesKey("night_mode_start")  // Night mode start time (default "21:00")
         val NIGHT_MODE_END = stringPreferencesKey("night_mode_end")  // Night mode end time (default "07:00")
+        val LISTENING_HOURS = stringPreferencesKey("listening_hours")  // Voir ListeningHours.encode
         val SHOW_TIME_DISPLAY = booleanPreferencesKey("show_time_display")  // Show/hide time display (default true)
         val MAX_VOLUME_PERCENT = intPreferencesKey("max_volume_percent")  // Parental volume cap, 0-100 (default 100 = no cap)
         val DAILY_LIMIT_MINUTES = intPreferencesKey("daily_limit_minutes")  // 0 = unlimited
@@ -81,11 +82,15 @@ class AppSettings(private val context: Context) {
 
     val showBatteryPercentage: Flow<Boolean> = context.dataStore.data.map { it[Keys.SHOW_BATTERY_PERCENTAGE] ?: true }  // Default to true
 
-    val nightModeEnabled: Flow<Boolean> = context.dataStore.data.map { it[Keys.NIGHT_MODE_ENABLED] ?: false }  // Default to false
-
-    val nightModeStart: Flow<String> = context.dataStore.data.map { it[Keys.NIGHT_MODE_START] ?: "21:00" }  // Default 21:00
-
-    val nightModeEnd: Flow<String> = context.dataStore.data.map { it[Keys.NIGHT_MODE_END] ?: "07:00" }  // Default 07:00
+    /** Les anciennes clés du mode nuit ne servent plus qu'à la reprise. */
+    val listeningHours: Flow<ListeningHours> = context.dataStore.data.map {
+        resolveListeningHours(
+            it[Keys.LISTENING_HOURS],
+            it[Keys.NIGHT_MODE_ENABLED] ?: false,
+            it[Keys.NIGHT_MODE_START] ?: "21:00",
+            it[Keys.NIGHT_MODE_END] ?: "07:00",
+        )
+    }
 
     val showTimeDisplay: Flow<Boolean> = context.dataStore.data.map { it[Keys.SHOW_TIME_DISPLAY] ?: true }  // Default to true
 
@@ -197,16 +202,9 @@ class AppSettings(private val context: Context) {
         context.dataStore.edit { it[Keys.SHOW_BATTERY_PERCENTAGE] = show }
     }
 
-    suspend fun setNightModeEnabled(enabled: Boolean) {
-        context.dataStore.edit { it[Keys.NIGHT_MODE_ENABLED] = enabled }
-    }
-
-    suspend fun setNightModeStart(time: String) {
-        context.dataStore.edit { it[Keys.NIGHT_MODE_START] = time }
-    }
-
-    suspend fun setNightModeEnd(time: String) {
-        context.dataStore.edit { it[Keys.NIGHT_MODE_END] = time }
+    suspend fun setListeningHours(hours: ListeningHours) {
+        if (!hours.days.all(::isValidDay)) return
+        context.dataStore.edit { it[Keys.LISTENING_HOURS] = hours.encode() }
     }
 
     suspend fun setShowTimeDisplay(show: Boolean) {

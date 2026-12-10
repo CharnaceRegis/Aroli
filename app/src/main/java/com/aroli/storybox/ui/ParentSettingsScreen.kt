@@ -46,6 +46,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aroli.storybox.data.ContentMode
+import com.aroli.storybox.data.ListeningHours
 import com.aroli.storybox.data.normalizeContentUrl
 import com.aroli.storybox.util.VersionInfo
 
@@ -64,12 +65,8 @@ fun ParentSettingsScreen(
     dailyLimitMinutes: Int,
     onDailyLimitChange: (Int) -> Unit,
     listenedMinutes: Int,
-    nightModeEnabled: Boolean,
-    onNightModeEnabledChange: (Boolean) -> Unit,
-    nightModeStart: String,
-    onNightModeStartChange: (String) -> Unit,
-    nightModeEnd: String,
-    onNightModeEndChange: (String) -> Unit,
+    listeningHours: ListeningHours?,
+    onListeningHoursChange: (ListeningHours) -> Unit,
     showTimeDisplay: Boolean,
     onShowTimeDisplayChange: (Boolean) -> Unit,
     maxVolumePercent: Int,
@@ -91,8 +88,6 @@ fun ParentSettingsScreen(
     var contentUrlText by remember(contentUrl) { mutableStateOf(contentUrl) }
     val normalizedUrl = normalizeContentUrl(contentUrlText)
     var sleepTimeoutText by remember(sleepTimeoutMinutes) { mutableStateOf(sleepTimeoutMinutes.toString()) }
-    var nightModeStartText by remember(nightModeStart) { mutableStateOf(nightModeStart) }
-    var nightModeEndText by remember(nightModeEnd) { mutableStateOf(nightModeEnd) }
 
     var showPodcasts by remember { mutableStateOf(false) }
 
@@ -327,64 +322,8 @@ fun ParentSettingsScreen(
             }
         }
 
-        // Night Mode Configuration
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .toggleable(value = nightModeEnabled, role = Role.Checkbox, onValueChange = onNightModeEnabledChange)
-                        .heightIn(min = 48.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text("Night mode (no stories)", style = MaterialTheme.typography.bodyMedium)
-                    Checkbox(checked = nightModeEnabled, onCheckedChange = null)
-                }
-
-                if (nightModeEnabled) {
-                    // Night mode start time
-                    OutlinedTextField(
-                        value = nightModeStartText,
-                        onValueChange = { newValue ->
-                            // Only allow HH:MM format
-                            if (newValue.length <= 5 && (newValue.isEmpty() || newValue.matches(Regex("\\d{0,2}:?\\d{0,2}")))) {
-                                nightModeStartText = newValue
-                                if (newValue.length == 5 && newValue.matches(Regex("\\d{2}:\\d{2}"))) {
-                                    onNightModeStartChange(newValue)
-                                }
-                            }
-                        },
-                        label = { Text("Start Time (HH:MM)") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-
-                    // Night mode end time
-                    OutlinedTextField(
-                        value = nightModeEndText,
-                        onValueChange = { newValue ->
-                            // Only allow HH:MM format
-                            if (newValue.length <= 5 && (newValue.isEmpty() || newValue.matches(Regex("\\d{0,2}:?\\d{0,2}")))) {
-                                nightModeEndText = newValue
-                                if (newValue.length == 5 && newValue.matches(Regex("\\d{2}:\\d{2}"))) {
-                                    onNightModeEndChange(newValue)
-                                }
-                            }
-                        },
-                        label = { Text("End Time (HH:MM)") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-            }
+        if (listeningHours != null) {
+            ListeningHoursCard(listeningHours, onListeningHoursChange)
         }
 
         // Action buttons below the mode card

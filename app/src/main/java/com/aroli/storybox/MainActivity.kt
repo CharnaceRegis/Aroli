@@ -161,9 +161,7 @@ class MainActivity : ComponentActivity() {
                     val storyLanguage by appSettings.storyLanguage.collectAsStateWithLifecycle(initialValue = initialStoryLanguage)
                     val sleepTimeoutMinutes by appSettings.sleepTimeoutMinutes.collectAsStateWithLifecycle(initialValue = 10)
                     val showBatteryPercentage by appSettings.showBatteryPercentage.collectAsStateWithLifecycle(initialValue = true)
-                    val nightModeEnabled by appSettings.nightModeEnabled.collectAsStateWithLifecycle(initialValue = false)
-                    val nightModeStart by appSettings.nightModeStart.collectAsStateWithLifecycle(initialValue = "21:00")
-                    val nightModeEnd by appSettings.nightModeEnd.collectAsStateWithLifecycle(initialValue = "07:00")
+                    val listeningHours by appSettings.listeningHours.collectAsStateWithLifecycle(initialValue = null)
                     val showTimeDisplay by appSettings.showTimeDisplay.collectAsStateWithLifecycle(initialValue = true)
                     val maxVolumePercent by appSettings.maxVolumePercent.collectAsStateWithLifecycle(initialValue = initialMaxVolumePercent)
                     val selectedStoryIds by appSettings.selectedStoryIds.collectAsStateWithLifecycle(initialValue = initialSelectedStoryIds)
@@ -311,12 +309,8 @@ class MainActivity : ComponentActivity() {
                                 dailyLimitMinutes = dailyLimitMinutes,
                                 onDailyLimitChange = { minutes -> lifecycleScope.launch { appSettings.setDailyLimitMinutes(minutes) } },
                                 listenedMinutes = (listenedMs / 60_000).toInt(),
-                                nightModeEnabled = nightModeEnabled,
-                                onNightModeEnabledChange = { enabled -> lifecycleScope.launch { appSettings.setNightModeEnabled(enabled) } },
-                                nightModeStart = nightModeStart,
-                                onNightModeStartChange = { time -> lifecycleScope.launch { appSettings.setNightModeStart(time) } },
-                                nightModeEnd = nightModeEnd,
-                                onNightModeEndChange = { time -> lifecycleScope.launch { appSettings.setNightModeEnd(time) } },
+                                listeningHours = listeningHours,
+                                onListeningHoursChange = { hours -> lifecycleScope.launch { appSettings.setListeningHours(hours) } },
                                 showTimeDisplay = showTimeDisplay,
                                 onShowTimeDisplayChange = { show -> lifecycleScope.launch { appSettings.setShowTimeDisplay(show) } },
                                 maxVolumePercent = maxVolumePercent,

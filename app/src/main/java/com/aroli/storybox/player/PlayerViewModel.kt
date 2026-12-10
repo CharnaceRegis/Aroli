@@ -20,7 +20,6 @@ import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import com.aroli.storybox.data.AppSettings
 import com.aroli.storybox.data.StoryItem
-import com.aroli.storybox.data.isInWindow
 import com.aroli.storybox.data.positionToKeep
 import com.aroli.storybox.data.remainingMinutes
 import com.aroli.storybox.data.isQuotaReached
@@ -48,7 +47,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.LocalDate
-import java.time.LocalTime
+import java.time.LocalDateTime
 import kotlin.math.pow
 
 data class PlayerUiState(
@@ -97,27 +96,25 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
 
     private var listeningJob: Job? = null
 
-    /** Date et heure, relues toutes les 10 s : plage horaire et remise à zéro à minuit. */
+    /** Date et heure d'un même instant, relues toutes les 10 s : plages et remise à zéro à minuit. */
     private val clock = flow {
         while (true) {
-            emit(LocalDate.now().toString() to LocalTime.now())
+            emit(LocalDateTime.now())
             delay(10_000)
         }
-    }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, LocalDateTime.now())
 
-    val listenedMs: StateFlow<Long> = combine(settings.listening, clock) { (date, ms), (day, _) -> listenedToday(date, ms, day) }
+    val listenedMs: StateFlow<Long> = combine(settings.listening, clock) { (date, ms), now -> listenedToday(date, ms, now.toLocalDate().toString()) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, 0L)
 
-    private val quotaReached = combine(settings.dailyLimitMinutes, settings.listening, clock) { limit, (date, ms), (day, _) ->
-        isQuotaReached(limit, listenedToday(date, ms, day))
+    private val quotaReached = combine(settings.dailyLimitMinutes, settings.listening, clock) { limit, (date, ms), now ->
+        isQuotaReached(limit, listenedToday(date, ms, now.toLocalDate().toString()))
     }
 
-    private val inNightWindow = combine(settings.nightModeEnabled, settings.nightModeStart, settings.nightModeEnd, clock) { enabled, start, end, (_, now) ->
-        enabled && isInWindow(now, start, end)
-    }
+    private val outsideHours = combine(settings.listeningHours, clock) { hours, now -> hours.isBlocked(now) }
 
     /** Plage horaire ou temps du jour épuisé. Null tant que les réglages ne sont pas lus : rien ne démarre avant. */
-    val blocked: StateFlow<Boolean?> = combine(quotaReached, inNightWindow) { quota, night -> quota || night }
+    val blocked: StateFlow<Boolean?> = combine(quotaReached, outsideHours) { quota, outside -> quota || outside }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     // The default 2.5s buffer-before-play threshold was the main cause of a perceived delay with local files.
@@ -153,8 +150,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
 
     /** Minutes avant le blocage, pour prévenir l'enfant. Null si rien ne limite. */
     val remaining: StateFlow<Long?> = combine(
-        settings.dailyLimitMinutes, listenedMs, settings.nightModeEnabled, settings.nightModeStart, clock,
-    ) { limit, listened, night, start, (_, now) -> remainingMinutes(limit, listened, now, night, start) }
+        settings.dailyLimitMinutes, listenedMs, settings.listeningHours, clock,
+    ) { limit, listened, hours, now -> remainingMinutes(limit, listened, hours.msUntilEnd(now)) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     init {

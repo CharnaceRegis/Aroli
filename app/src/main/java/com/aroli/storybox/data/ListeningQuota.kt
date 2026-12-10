@@ -1,23 +1,12 @@
 package com.aroli.storybox.data
 
-import java.time.LocalTime
-
-/** Plage interdite, qui peut passer minuit (21:00 à 07:00). Une heure mal saisie ne bloque pas. */
-fun isInWindow(now: LocalTime, start: String, end: String): Boolean {
-    val from = runCatching { LocalTime.parse(start) }.getOrNull() ?: return false
-    val to = runCatching { LocalTime.parse(end) }.getOrNull() ?: return false
-    return if (from.isBefore(to)) now.isAfter(from) && now.isBefore(to) else now.isAfter(from) || now.isBefore(to)
-}
-
 /**
  * Minutes restantes avant le blocage, arrondies au-dessus : le plus court entre le temps du jour
- * et le début de la plage horaire. Null quand rien ne limite.
+ * et la fin de la plage horaire. Null quand rien ne limite.
  */
-fun remainingMinutes(limitMinutes: Int, listenedMs: Long, now: LocalTime, nightEnabled: Boolean, nightStart: String): Long? {
+fun remainingMinutes(limitMinutes: Int, listenedMs: Long, msUntilSlotEnd: Long?): Long? {
     val quota = if (limitMinutes > 0) (limitMinutes * 60_000L - listenedMs).coerceAtLeast(0) else null
-    val start = if (nightEnabled) runCatching { LocalTime.parse(nightStart) }.getOrNull() else null
-    val night = start?.let { (it.toSecondOfDay() - now.toSecondOfDay()).mod(86_400) * 1_000L }
-    val ms = listOfNotNull(quota, night).minOrNull() ?: return null
+    val ms = listOfNotNull(quota, msUntilSlotEnd).minOrNull() ?: return null
     return (ms + 59_999) / 60_000
 }
 
