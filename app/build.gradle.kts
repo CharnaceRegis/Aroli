@@ -53,6 +53,8 @@ android {
     }
 
     compileOptions {
+        // java.time (heure affichée, mode nuit) n'existe qu'à partir d'API 26, minSdk est à 24.
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -67,6 +69,8 @@ android {
 }
 
 dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.2")
+
     implementation(platform("androidx.compose:compose-bom:2024.09.00"))
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-graphics")
@@ -112,9 +116,9 @@ tasks.register("generateKeystore") {
         
         val password = passwordPath.readText().trim()
         
-        // Always delete and regenerate to ensure correct password
+        // Jamais d'écrasement : une nouvelle clé empêche la mise à jour des APK déjà installés.
         if (keystorePath.exists()) {
-            keystorePath.delete()
+            throw GradleException("Keystore already exists, not overwriting: ${keystorePath.absolutePath}")
         }
         
         // Use Java's built-in KeyStore to create a PKCS12 keystore
@@ -141,12 +145,5 @@ tasks.register("generateKeystore") {
         } else {
             throw GradleException("Failed to generate keystore (exit code $exitCode): $stderr")
         }
-    }
-}
-
-// Make release build depend on keystore generation
-tasks.configureEach {
-    if (name == "assembleRelease" || name.contains("Release")) {
-        dependsOn("generateKeystore")
     }
 }

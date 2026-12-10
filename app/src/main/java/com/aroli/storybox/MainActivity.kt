@@ -3,7 +3,9 @@ package com.aroli.storybox
 import android.app.admin.DevicePolicyManager
 import android.content.ComponentName
 import android.content.Intent
+import android.content.IntentFilter
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.addCallback
@@ -173,7 +175,6 @@ class MainActivity : ComponentActivity() {
                     var showNightMode by remember { mutableStateOf(isNightModeActive(nightModeEnabled, nightModeStart, nightModeEnd)) }
                     var lastInteractionTime by remember { mutableStateOf(System.currentTimeMillis()) }
                     var sleepCheckTimer by remember { mutableStateOf(0L) }  // Track sleep check cycles
-                    var wasPlayingBeforeSleep by remember { mutableStateOf(false) }  // Track playback state before sleep
                     var currentTime by remember { mutableStateOf("") }  // Current time display string
 
                     // Load initial repository on first composition to display stories (shows LoadingScreen while loading)
@@ -264,27 +265,12 @@ class MainActivity : ComponentActivity() {
                         }
                     }
 
-                    // Auto-sleep timer: enters sleep mode if no interaction for configured timeout
-                    // Uses delay() instead of polling loop to avoid battery drain
-                    LaunchedEffect(sleepTimeoutMinutes, sleepCheckTimer, lastInteractionTime) {
-                        if (!showSettings && !showCodeDialog && !showSleepMode) {
-                            val sleepDelayMillis = (sleepTimeoutMinutes * 60 * 1000L)
-                            val elapsedMillis = System.currentTimeMillis() - lastInteractionTime
-                            val timeUntilSleep = sleepDelayMillis - elapsedMillis
-                            
-                            if (timeUntilSleep > 0) {
-                                // Sleep until timeout, then check state and trigger sleep mode
-                                kotlinx.coroutines.delay(timeUntilSleep)
-                                
-                                // Verify we're still in playback mode before entering sleep
-                                if (!showSettings && !showCodeDialog && !showSleepMode) {
-                                    wasPlayingBeforeSleep = uiState.isPlaying
-                                    if (wasPlayingBeforeSleep) {
-                                        playerViewModel.togglePlayPause()
-                                    }
-                                    showSleepMode = true
-                                }
-                            }
+                    // Auto-sleep timer: never while a story is playing; the countdown restarts when
+                    // playback stops or on any interaction (each key change restarts this effect).
+                    LaunchedEffect(sleepTimeoutMinutes, sleepCheckTimer, lastInteractionTime, uiState.isPlaying, showSettings, showCodeDialog, showSleepMode) {
+                        if (sleepTimeoutMinutes > 0 && !uiState.isPlaying && !showSettings && !showCodeDialog && !showSleepMode) {
+                            delay(sleepTimeoutMinutes * 60 * 1000L)
+                            showSleepMode = true
                         }
                     }
 
@@ -293,10 +279,6 @@ class MainActivity : ComponentActivity() {
                             SleepModeScreen(onWake = {
                                 showSleepMode = false
                                 lastInteractionTime = System.currentTimeMillis()
-                                // Restore playback state if it was playing before sleep
-                                if (wasPlayingBeforeSleep) {
-                                    playerViewModel.togglePlayPause()
-                                }
                             })
                         } else if (showManageStories) {
                             ManageStoriesScreen(
@@ -340,6 +322,8 @@ class MainActivity : ComponentActivity() {
                                 onChangeCode = { code -> lifecycleScope.launch { appSettings.setParentCode(code) } },
                                 onQuitApp = {
                                     lifecycleScope.launch {
+                                        // Sinon Android relance aussitôt Aroli, imposé comme écran d'accueil.
+                                        releaseHomeIfDeviceOwner()
                                         try {
                                             stopLockTask()
                                         } catch (e: IllegalArgumentException) {
@@ -496,6 +480,21 @@ class MainActivity : ComponentActivity() {
         if (!dpm.isDeviceOwnerApp(packageName)) return
         val admin = ComponentName(this, AdminReceiver::class.java)
         dpm.setLockTaskPackages(admin, arrayOf(packageName))
-        dpm.setLockTaskFeatures(admin, DevicePolicyManager.LOCK_TASK_FEATURE_NONE)
+        // setLockTaskFeatures n'existe qu'à partir d'API 28 ; avant, le lock task masque déjà tout.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            dpm.setLockTaskFeatures(admin, DevicePolicyManager.LOCK_TASK_FEATURE_NONE)
+        }
+        // Impose Aroli comme écran d'accueil : c'est ce qui le lance au démarrage.
+        val home = IntentFilter(Intent.ACTION_MAIN).apply {
+            addCategory(Intent.CATEGORY_HOME)
+            addCategory(Intent.CATEGORY_DEFAULT)
+        }
+        dpm.addPersistentPreferredActivity(admin, home, ComponentName(this, MainActivity::class.java))
+    }
+
+    private fun releaseHomeIfDeviceOwner() {
+        val dpm = getSystemService(DevicePolicyManager::class.java) ?: return
+        if (!dpm.isDeviceOwnerApp(packageName)) return
+        dpm.clearPackagePersistentPreferredActivities(ComponentName(this, AdminReceiver::class.java), packageName)
     }
 }
