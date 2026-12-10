@@ -34,6 +34,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aroli.storybox.data.ContentMode
+import com.aroli.storybox.data.normalizeContentUrl
 import com.aroli.storybox.util.VersionInfo
 
 /** "Parent Settings" screen (PIN-gated): mode, folder, AI/age/language filters, code, quit. */
@@ -62,9 +63,13 @@ fun ParentSettingsScreen(
     onQuitApp: () -> Unit,
     onClose: () -> Unit,
     folderUri: String?,
+    contentUrl: String,
+    onContentUrlChange: (String) -> Unit,
     onCheckUpdates: () -> Unit,
 ) {
     var showChangeCodeDialog by remember { mutableStateOf(false) }
+    var contentUrlText by remember(contentUrl) { mutableStateOf(contentUrl) }
+    val normalizedUrl = normalizeContentUrl(contentUrlText)
     var sleepTimeoutText by remember(sleepTimeoutMinutes) { mutableStateOf(sleepTimeoutMinutes.toString()) }
     var nightModeStartText by remember(nightModeStart) { mutableStateOf(nightModeStart) }
     var nightModeEndText by remember(nightModeEnd) { mutableStateOf(nightModeEnd) }
@@ -107,7 +112,7 @@ fun ParentSettingsScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        if (mode == ContentMode.WEB) "Web Mode (GitHub Content)" else "Local Mode",
+                        if (mode == ContentMode.WEB) "Web Mode" else "Local Mode",
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     Switch(
@@ -136,6 +141,23 @@ fun ParentSettingsScreen(
 
                 // Selective story download/visibility - only in WEB mode
                 if (mode == ContentMode.WEB) {
+                    OutlinedTextField(
+                        value = contentUrlText,
+                        onValueChange = { contentUrlText = it },
+                        label = { Text("Stories address (HTTPS)") },
+                        isError = normalizedUrl == null,
+                        supportingText = { Text("Folder holding manifest.json, audio/ and images/. Empty = default.") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Button(
+                        onClick = { normalizedUrl?.let { contentUrlText = it; onContentUrlChange(it) } },
+                        enabled = normalizedUrl != null && normalizedUrl != contentUrl,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text("Save Address")
+                    }
                     Button(
                         onClick = onManageStories,
                         modifier = Modifier.fillMaxWidth(),

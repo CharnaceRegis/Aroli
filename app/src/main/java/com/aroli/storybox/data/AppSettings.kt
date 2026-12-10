@@ -30,6 +30,7 @@ class AppSettings(private val context: Context) {
     private object Keys {
         val MODE = stringPreferencesKey("content_mode")
         val FOLDER_URI = stringPreferencesKey("folder_uri")
+        val CONTENT_URL = stringPreferencesKey("content_url")  // Web mode story source
         val LAST_INDEX = intPreferencesKey("last_index")
         val ALLOW_AI_STORIES = booleanPreferencesKey("allow_ai_stories")
         val USER_AGE = intPreferencesKey("user_age")
@@ -50,6 +51,8 @@ class AppSettings(private val context: Context) {
     }
 
     val folderUri: Flow<String?> = context.dataStore.data.map { it[Keys.FOLDER_URI] }
+
+    val contentUrl: Flow<String> = context.dataStore.data.map { it[Keys.CONTENT_URL] ?: DEFAULT_CONTENT_URL }
 
     val allowAiStories: Flow<Boolean> = context.dataStore.data.map { it[Keys.ALLOW_AI_STORIES] ?: true }
 
@@ -82,6 +85,15 @@ class AppSettings(private val context: Context) {
 
     suspend fun setFolderUri(uri: String) {
         context.dataStore.edit { it[Keys.FOLDER_URI] = uri }
+    }
+
+    /** Switches story source: the cache and the story selection belong to the previous one. */
+    suspend fun setContentUrl(url: String) {
+        clearCache()
+        context.dataStore.edit {
+            it[Keys.CONTENT_URL] = url
+            it.remove(Keys.SELECTED_STORY_IDS)
+        }
     }
 
     val lastIndex: Flow<Int> = context.dataStore.data.map { it[Keys.LAST_INDEX] ?: 0 }

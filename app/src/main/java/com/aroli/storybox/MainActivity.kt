@@ -28,6 +28,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.aroli.storybox.data.AppSettings
 import com.aroli.storybox.data.ContentMode
+import com.aroli.storybox.data.DEFAULT_CONTENT_URL
 import com.aroli.storybox.data.DEFAULT_PARENT_CODE
 import com.aroli.storybox.data.FilteredStoryRepository
 import com.aroli.storybox.data.GitHubContentRepository
@@ -109,6 +110,7 @@ class MainActivity : ComponentActivity() {
         // Preload all initial settings synchronously to avoid "No stories" flicker on startup
         var initialMode = ContentMode.WEB
         var initialFolderUri: String? = null
+        var initialContentUrl = DEFAULT_CONTENT_URL
         var initialUserAge: Int? = null
         var initialStoryLanguage = "fr"
         var lastIndexOnStartup = 0
@@ -117,6 +119,7 @@ class MainActivity : ComponentActivity() {
         runBlocking {
             initialMode = appSettings.mode.first()
             initialFolderUri = appSettings.folderUri.first()
+            initialContentUrl = appSettings.contentUrl.first()
             initialUserAge = appSettings.userAge.first()
             initialStoryLanguage = appSettings.storyLanguage.first()
             lastIndexOnStartup = appSettings.lastIndex.first()
@@ -128,7 +131,7 @@ class MainActivity : ComponentActivity() {
         val baseRepository = if (initialMode == ContentMode.LOCAL && initialFolderUri != null) {
             LocalFolderRepository(applicationContext, Uri.parse(initialFolderUri))
         } else {
-            val ghRepo = GitHubContentRepository(applicationContext)
+            val ghRepo = GitHubContentRepository(applicationContext, initialContentUrl)
             ghRepo.setSelectedStoryIds(initialSelectedStoryIds)
             ghRepo
         }
@@ -152,6 +155,7 @@ class MainActivity : ComponentActivity() {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     val mode by appSettings.mode.collectAsStateWithLifecycle(initialValue = initialMode)
                     val folderUri by appSettings.folderUri.collectAsStateWithLifecycle(initialValue = initialFolderUri)
+                    val contentUrl by appSettings.contentUrl.collectAsStateWithLifecycle(initialValue = initialContentUrl)
                     val userAge by appSettings.userAge.collectAsStateWithLifecycle(initialValue = initialUserAge)
                     val storyLanguage by appSettings.storyLanguage.collectAsStateWithLifecycle(initialValue = initialStoryLanguage)
                     val sleepTimeoutMinutes by appSettings.sleepTimeoutMinutes.collectAsStateWithLifecycle(initialValue = 10)
@@ -191,7 +195,7 @@ class MainActivity : ComponentActivity() {
                     LaunchedEffect(showManageStories) {
                         if (showManageStories) {
                             manageStoriesLoading = true
-                            val ghRepo = GitHubContentRepository(applicationContext)
+                            val ghRepo = GitHubContentRepository(applicationContext, contentUrl)
                             ghRepo.forceRefreshManifest()  // Refresh from GitHub when opening Manage Stories
                             manageStoriesCatalog = ghRepo.listCatalog()
                             manageStoriesLoading = false
@@ -230,11 +234,11 @@ class MainActivity : ComponentActivity() {
                     var downloadUrl by remember { mutableStateOf<String?>(null) }
 
                     // (Re)loads the active repository whenever mode/folder/filters change, restoring the last bookmark.
-                    LaunchedEffect(mode, folderUri, storyLanguage, selectedStoryIds, forceReloadKey) {
+                    LaunchedEffect(mode, folderUri, contentUrl, storyLanguage, selectedStoryIds, forceReloadKey) {
                         val base = if (mode == ContentMode.LOCAL && folderUri != null) {
                             LocalFolderRepository(applicationContext, Uri.parse(folderUri))
                         } else {
-                            val ghRepo = GitHubContentRepository(applicationContext)
+                            val ghRepo = GitHubContentRepository(applicationContext, contentUrl)
                             ghRepo.setSelectedStoryIds(selectedStoryIds)
                             ghRepo
                         }
@@ -249,7 +253,7 @@ class MainActivity : ComponentActivity() {
                             val base = if (mode == ContentMode.LOCAL && folderUri != null) {
                                 LocalFolderRepository(applicationContext, Uri.parse(folderUri))
                             } else {
-                                val ghRepo = GitHubContentRepository(applicationContext)
+                                val ghRepo = GitHubContentRepository(applicationContext, contentUrl)
                                 ghRepo.setSelectedStoryIds(selectedStoryIds)
                                 ghRepo
                             }
@@ -340,6 +344,8 @@ class MainActivity : ComponentActivity() {
                                     lastInteractionTime = System.currentTimeMillis()
                                 },
                                 folderUri = folderUri,
+                                contentUrl = contentUrl,
+                                onContentUrlChange = { url -> lifecycleScope.launch { appSettings.setContentUrl(url) } },
                                 onCheckUpdates = {
                                     showUpdateChecking = true
                                     lifecycleScope.launch {
