@@ -1,0 +1,206 @@
+package com.aroli.storybox
+
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import com.aroli.storybox.data.AppSettings
+import com.aroli.storybox.data.PODCAST_SOURCES
+import com.aroli.storybox.data.podcastName
+import com.aroli.storybox.data.podcastSources
+import com.aroli.storybox.data.refreshPodcastFeeds
+import com.aroli.storybox.player.PlayerViewModel
+import com.aroli.storybox.ui.LoadingScreen
+import com.aroli.storybox.ui.NightModeScreen
+import com.aroli.storybox.ui.ParentCodeDialog
+import com.aroli.storybox.ui.SleepModeScreen
+import com.aroli.storybox.ui.TimeWarningBanner
+import com.aroli.storybox.util.VersionInfo
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** La racine de l'interface : les tâches de fond, puis le choix de l'écran à afficher. */
+@Composable
+fun AroliApp(
+    activity: ComponentActivity,
+    appSettings: AppSettings,
+    initialSettings: CurrentSettings,
+    playerViewModel: PlayerViewModel,
+    onPickFolder: () -> Unit,
+) {
+    val settings = rememberCurrentSettings(appSettings, initialSettings)
+    val uiState by playerViewModel.uiState.collectAsStateWithLifecycle()
+    val blocked by playerViewModel.blocked.collectAsStateWithLifecycle()
+    val readChapters by appSettings.readChapters.collectAsStateWithLifecycle(emptySet())
+    val listenedMs by playerViewModel.listenedMs.collectAsStateWithLifecycle()
+    val remaining by playerViewModel.remaining.collectAsStateWithLifecycle()
+
+    var showSettings by remember { mutableStateOf(false) }
+    var showCodeDialog by remember { mutableStateOf(false) }
+    var showManageStories by remember { mutableStateOf(false) }
+    var forceReloadKey by remember { mutableStateOf(0) }
+    var showSleepMode by remember { mutableStateOf(false) }
+    var lastInteractionTime by remember { mutableStateOf(System.currentTimeMillis()) }
+    var sleepCheckTimer by remember { mutableStateOf(0L) }  // Track sleep check cycles
+    var currentTime by remember { mutableStateOf("") }  // Current time display string
+    var parentPodcasts by remember { mutableStateOf(PODCAST_SOURCES) }
+
+    fun onInteraction() {
+        lastInteractionTime = System.currentTimeMillis()
+    }
+
+    // Apply the parental volume cap whenever it changes.
+    LaunchedEffect(settings.maxVolumePercent) {
+        playerViewModel.setMaxVolumePercent(settings.maxVolumePercent)
+    }
+
+    // Relue chaque seconde pour changer pile avec la minute, y compris après une veille.
+    // Une valeur identique ne redessine rien.
+    LaunchedEffect(settings.showTimeDisplay) {
+        while (settings.showTimeDisplay) {
+            val now = java.time.LocalTime.now()
+            currentTime = String.format("%02d:%02d", now.hour, now.minute)
+            delay(1000)
+        }
+    }
+
+    // Update check timer on state changes (triggers recomposition of sleep effect)
+    LaunchedEffect(showSettings, showCodeDialog) {
+        sleepCheckTimer = System.currentTimeMillis()
+    }
+
+    // Seul chargement de la liste : au démarrage, quand un réglage change et à la fermeture
+    // du menu parent (le dossier ou podcasts.txt ont pu changer). Rien tant que le menu est ouvert.
+    LaunchedEffect(
+        settings.mode, settings.folderUri, settings.contentUrl, settings.userAge, settings.storyLanguage,
+        settings.selectedStoryIds, settings.podcastsEnabled, settings.hiddenPodcasts, forceReloadKey, showSettings,
+    ) {
+        if (showSettings) return@LaunchedEffect
+        val repository = activity.buildRepository(settings)
+        val startIndex = appSettings.lastIndex.first()
+        playerViewModel.load(repository, startIndex)
+    }
+
+    // Rafraîchit les flux au démarrage ; aucune requête tant que le parent n'a pas activé les podcasts.
+    // Aussi à la fermeture du menu parent : podcasts.txt a pu changer.
+    LaunchedEffect(settings.podcastsEnabled, settings.hiddenPodcasts, settings.folderUri, showSettings) {
+        if (settings.podcastsEnabled && !showSettings) {
+            val sources = withContext(Dispatchers.IO) { podcastSources(activity.applicationContext, settings.folderUri) }
+            if (refreshPodcastFeeds(activity.podcastDirectory, settings.hiddenPodcasts, sources)) forceReloadKey += 1
+        }
+    }
+
+    // Noms des podcasts à cocher dans le menu parent.
+    LaunchedEffect(showSettings, settings.folderUri, forceReloadKey) {
+        if (showSettings) {
+            parentPodcasts = withContext(Dispatchers.IO) {
+                podcastSources(activity.applicationContext, settings.folderUri)
+                    .map { it.copy(name = podcastName(activity.podcastDirectory, it)) }
+            }
+        }
+    }
+
+    // Persists the current position on every navigation (survives reboot, Phase 5 step 14).
+    // Accueil seulement : le rechargement repart de là, un numéro de chapitre n'y veut rien dire.
+    LaunchedEffect(uiState.currentIndex, uiState.canNavigateBack) {
+        if (uiState.stories.isNotEmpty() && !uiState.canNavigateBack) {
+            appSettings.setLastIndex(uiState.currentIndex)
+        }
+    }
+
+    // Auto-sleep timer: never while a story is playing; the countdown restarts when
+    // playback stops or on any interaction (each key change restarts this effect).
+    LaunchedEffect(settings.sleepTimeoutMinutes, sleepCheckTimer, lastInteractionTime, uiState.isPlaying, showSettings, showCodeDialog, showSleepMode) {
+        if (settings.sleepTimeoutMinutes > 0 && !uiState.isPlaying && !showSettings && !showCodeDialog && !showSleepMode) {
+            delay(settings.sleepTimeoutMinutes * 60 * 1000L)
+            showSleepMode = true
+        }
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        // L'ordre compte : la première condition vraie l'emporte.
+        if (showSleepMode) {
+            SleepModeScreen(onWake = {
+                showSleepMode = false
+                onInteraction()
+            })
+        } else if (showManageStories) {
+            StoryPicker(activity, appSettings, settings, onClose = { showManageStories = false })
+        } else if (showSettings) {
+            ParentMenu(
+                activity = activity,
+                appSettings = appSettings,
+                settings = settings,
+                listenedMs = listenedMs,
+                podcasts = parentPodcasts,
+                onPickFolder = onPickFolder,
+                onReload = { forceReloadKey += 1 },
+                onManageStories = { showManageStories = true },
+                onClose = {
+                    showSettings = false
+                    onInteraction()
+                },
+            )
+        } else if (blocked == true) {
+            NightModeScreen(
+                showBatteryPercentage = settings.showBatteryPercentage,
+                onOpenParentMenu = {
+                    onInteraction()
+                    showCodeDialog = true
+                },
+            )
+        } else if (uiState.isLoading || blocked == null) {
+            // Show loading screen while stories are being loaded
+            LoadingScreen()
+        } else {
+            KidScreen(
+                uiState = uiState,
+                settings = settings,
+                readIds = readChapters,
+                currentTime = currentTime,
+                player = playerViewModel,
+                onInteraction = ::onInteraction,
+                onOpenParentMenu = { showCodeDialog = true },
+                onFilterChange = { filter -> activity.lifecycleScope.launch { appSettings.setContentFilter(filter) } },
+            )
+        }
+
+        if (!showSettings && !showManageStories) {
+            TimeWarningBanner(
+                remainingMinutes = remaining,
+                blocked = blocked == true,
+                isPlaying = uiState.isPlaying,
+                modifier = Modifier.align(Alignment.TopCenter),
+            )
+        }
+
+        // Parent code dialog - always visible (accessible from night mode and story screen)
+        if (showCodeDialog) {
+            ParentCodeDialog(
+                expectedCode = settings.parentCode,
+                appVersion = VersionInfo.getAppVersion(activity),
+                onSuccess = {
+                    onInteraction()
+                    showCodeDialog = false
+                    showSettings = true
+                },
+                onDismiss = {
+                    onInteraction()
+                    showCodeDialog = false
+                },
+            )
+        }
+    }
+}

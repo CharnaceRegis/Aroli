@@ -1,0 +1,65 @@
+package com.aroli.storybox
+
+import androidx.compose.runtime.Composable
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.aroli.storybox.data.AppSettings
+import com.aroli.storybox.data.ContentFilter
+import com.aroli.storybox.data.ContentMode
+import com.aroli.storybox.data.DEFAULT_CONTENT_URL
+import com.aroli.storybox.data.DEFAULT_PARENT_CODE
+import com.aroli.storybox.data.ListeningHours
+import kotlinx.coroutines.flow.first
+
+/** La valeur de tous les réglages à un instant donné. */
+data class CurrentSettings(
+    val mode: ContentMode = ContentMode.WEB,
+    val folderUri: String? = null,
+    val contentUrl: String = DEFAULT_CONTENT_URL,
+    val userAge: Int? = null,
+    val storyLanguage: String = "fr",
+    val selectedStoryIds: Set<String>? = null,
+    val podcastsEnabled: Boolean = false,
+    val hiddenPodcasts: Set<String> = emptySet(),
+    val maxVolumePercent: Int = 100,
+    val sleepTimeoutMinutes: Int = 10,
+    val showBatteryPercentage: Boolean = true,
+    val showTimeDisplay: Boolean = true,
+    val listeningHours: ListeningHours? = null,
+    val dailyLimitMinutes: Int = 0,
+    val contentFilter: ContentFilter? = null,
+    val parentCode: String = DEFAULT_PARENT_CODE,
+)
+
+/** Les réglages qui doivent être connus avant le premier affichage ; les autres gardent leur défaut. */
+suspend fun AppSettings.readInitialSettings() = CurrentSettings(
+    mode = mode.first(),
+    folderUri = folderUri.first(),
+    contentUrl = contentUrl.first(),
+    userAge = userAge.first(),
+    storyLanguage = storyLanguage.first(),
+    selectedStoryIds = selectedStoryIds.first(),
+    podcastsEnabled = podcastsEnabled.first(),
+    hiddenPodcasts = hiddenPodcasts.first(),
+    maxVolumePercent = maxVolumePercent.first(),
+)
+
+/** Les réglages en direct : l'écran se redessine quand l'un d'eux change. */
+@Composable
+fun rememberCurrentSettings(appSettings: AppSettings, initial: CurrentSettings) = CurrentSettings(
+    mode = appSettings.mode.collectAsStateWithLifecycle(initial.mode).value,
+    folderUri = appSettings.folderUri.collectAsStateWithLifecycle(initial.folderUri).value,
+    contentUrl = appSettings.contentUrl.collectAsStateWithLifecycle(initial.contentUrl).value,
+    userAge = appSettings.userAge.collectAsStateWithLifecycle(initial.userAge).value,
+    storyLanguage = appSettings.storyLanguage.collectAsStateWithLifecycle(initial.storyLanguage).value,
+    selectedStoryIds = appSettings.selectedStoryIds.collectAsStateWithLifecycle(initial.selectedStoryIds).value,
+    podcastsEnabled = appSettings.podcastsEnabled.collectAsStateWithLifecycle(initial.podcastsEnabled).value,
+    hiddenPodcasts = appSettings.hiddenPodcasts.collectAsStateWithLifecycle(initial.hiddenPodcasts).value,
+    maxVolumePercent = appSettings.maxVolumePercent.collectAsStateWithLifecycle(initial.maxVolumePercent).value,
+    sleepTimeoutMinutes = appSettings.sleepTimeoutMinutes.collectAsStateWithLifecycle(initial.sleepTimeoutMinutes).value,
+    showBatteryPercentage = appSettings.showBatteryPercentage.collectAsStateWithLifecycle(initial.showBatteryPercentage).value,
+    showTimeDisplay = appSettings.showTimeDisplay.collectAsStateWithLifecycle(initial.showTimeDisplay).value,
+    listeningHours = appSettings.listeningHours.collectAsStateWithLifecycle(initial.listeningHours).value,
+    dailyLimitMinutes = appSettings.dailyLimitMinutes.collectAsStateWithLifecycle(initial.dailyLimitMinutes).value,
+    contentFilter = appSettings.contentFilter.collectAsStateWithLifecycle(initial.contentFilter).value,
+    parentCode = appSettings.parentCode.collectAsStateWithLifecycle(initial.parentCode).value,
+)
