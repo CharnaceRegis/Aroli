@@ -23,7 +23,7 @@ Le parent ne doit jamais rester bloqué : depuis le menu parent (derrière le co
 ## Critères
 - [ ] Le bouton n'apparaît pas sans Device Owner → manuel : téléphone
 - [ ] Avec Device Owner, après confirmation, `dpm list-owners` ne liste plus Aroli → manuel : téléphone, activation à valider
-- [ ] Build, tests et lint passent → unit : sh gradlew testDebugUnitTest assembleDebug lintDebug
+- [x] Build, tests et lint passent → unit : sh gradlew testDebugUnitTest assembleDebug lintDebug
 
 ## Hors-scope
 Activation du Device Owner, changement du code de secours.
