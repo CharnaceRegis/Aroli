@@ -18,7 +18,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -34,6 +37,32 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aroli.storybox.R
+import kotlinx.coroutines.delay
+
+private val seedImages = listOf(
+    R.drawable.aroli_graine_10_80x80,
+    R.drawable.aroli_graine_25_80x80,
+    R.drawable.aroli_graine_50_80x80,
+    R.drawable.aroli_graine_75_80x80,
+    R.drawable.aroli_graine_100_80x80,
+)
+
+/** Images à enchaîner, en rangs de [seedImages] : une seule sur batterie, la pousse sur secteur. */
+internal fun seedFrames(percentage: Int, plugged: Boolean, full: Boolean): List<Int> {
+    val level = when {
+        percentage < 10 -> 0
+        percentage < 25 -> 1
+        percentage < 50 -> 2
+        percentage < 75 -> 3
+        else -> 4
+    }
+    return when {
+        !plugged -> listOf(level)
+        full -> listOf(4)
+        // Dès 75 % le niveau est déjà l'arbre : on repart d'un cran plus bas pour qu'il pousse encore.
+        else -> (minOf(level, 3)..4).toList()
+    }
+}
 
 /**
  * Kid-friendly battery indicator using image assets.
@@ -46,14 +75,16 @@ import com.aroli.storybox.R
  * - < 25%: aroli_graine_25
  * - < 50%: aroli_graine_50
  * - < 75%: aroli_graine_75
- * - < 100%: aroli_graine_100
- * - Charging: aroli_graine_charge
+ * - >= 75%: aroli_graine_100
+ *
+ * Sur secteur, la graine pousse en boucle jusqu'à l'arbre. Pleine : arbre fixe et éclair.
  */
 @Composable
 fun BatteryIndicator(showPercentage: Boolean = true) {
     val context = LocalContext.current
     val batteryLevel = remember { mutableIntStateOf(0) }
-    val isCharging = remember { mutableStateOf(false) }
+    val isPlugged = remember { mutableStateOf(false) }
+    val isFull = remember { mutableStateOf(false) }
 
     // Listen for battery changes using BroadcastReceiver
     DisposableEffect(context) {
@@ -65,8 +96,9 @@ fun BatteryIndicator(showPercentage: Boolean = true) {
                     val status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
                     
                     batteryLevel.intValue = if (scale > 0) (level * 100 / scale) else 0
-                    isCharging.value = status == BatteryManager.BATTERY_STATUS_CHARGING || 
-                                       status == BatteryManager.BATTERY_STATUS_FULL
+                    // Branché, et pas « en charge » : un chargeur faible laisse l'état à NOT_CHARGING.
+                    isPlugged.value = intent.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0
+                    isFull.value = status == BatteryManager.BATTERY_STATUS_FULL || batteryLevel.intValue >= 100
                 }
             }
         }
@@ -86,15 +118,16 @@ fun BatteryIndicator(showPercentage: Boolean = true) {
 
     val percentage = batteryLevel.intValue
 
-    // Get the appropriate drawable resource based on battery level
-    val drawableResId = when {
-        isCharging.value -> R.drawable.aroli_graine_charge_80x80
-        percentage < 10 -> R.drawable.aroli_graine_10_80x80
-        percentage < 25 -> R.drawable.aroli_graine_25_80x80
-        percentage < 50 -> R.drawable.aroli_graine_50_80x80
-        percentage < 75 -> R.drawable.aroli_graine_75_80x80
-        else -> R.drawable.aroli_graine_100_80x80
+    val frames = seedFrames(percentage, isPlugged.value, isFull.value)
+    var frame by remember(frames) { mutableIntStateOf(0) }
+    LaunchedEffect(frames) {
+        while (frames.size > 1) {
+            delay(700)
+            frame = (frame + 1) % frames.size
+        }
     }
+    val drawableResId = seedImages[frames.getOrElse(frame) { frames.first() }]
+    val lowBattery = percentage < 10 && !isPlugged.value
 
     // Blinking animation for low battery (< 10%)
     val infiniteTransition = rememberInfiniteTransition(label = "BatteryBlink")
@@ -124,12 +157,19 @@ fun BatteryIndicator(showPercentage: Boolean = true) {
             // Battery image icon (with blinking effect if < 10%)
             Image(
                 painter = painterResource(id = drawableResId),
-                contentDescription = "Niveau de batterie",
-                modifier = Modifier
-                    .size(40.dp)
-                    .let { if (percentage < 10 && !isCharging.value) it else it },
-                alpha = if (percentage < 10 && !isCharging.value) alpha else 1f,
+                contentDescription = if (isPlugged.value) "Batterie en charge" else "Niveau de batterie",
+                modifier = Modifier.size(40.dp),
+                alpha = if (lowBattery) alpha else 1f,
             )
+
+            if (isPlugged.value && isFull.value) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_bolt),
+                    contentDescription = "Branché",
+                    tint = Color(0xFFEBDDBF),
+                    modifier = Modifier.size(20.dp),
+                )
+            }
 
             // Battery percentage text (optional)
             if (showPercentage) {
