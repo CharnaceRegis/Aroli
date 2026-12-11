@@ -4,10 +4,12 @@ import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.io.File
 
@@ -30,8 +32,8 @@ class AppSettings(private val context: Context) {
     private object Keys {
         val MODE = stringPreferencesKey("content_mode")
         val FOLDER_URI = stringPreferencesKey("folder_uri")
+        val CONTENT_URL = stringPreferencesKey("content_url")  // Web mode story source
         val LAST_INDEX = intPreferencesKey("last_index")
-        val ALLOW_AI_STORIES = booleanPreferencesKey("allow_ai_stories")
         val USER_AGE = intPreferencesKey("user_age")
         val PARENT_CODE = stringPreferencesKey("parent_code")
         val STORY_LANGUAGE = stringPreferencesKey("story_language")  // ISO 639-1 code: "fr", "en", etc.
@@ -40,8 +42,16 @@ class AppSettings(private val context: Context) {
         val NIGHT_MODE_ENABLED = booleanPreferencesKey("night_mode_enabled")  // Enable/disable night mode (default false)
         val NIGHT_MODE_START = stringPreferencesKey("night_mode_start")  // Night mode start time (default "21:00")
         val NIGHT_MODE_END = stringPreferencesKey("night_mode_end")  // Night mode end time (default "07:00")
+        val LISTENING_HOURS = stringPreferencesKey("listening_hours")  // Voir ListeningHours.encode
         val SHOW_TIME_DISPLAY = booleanPreferencesKey("show_time_display")  // Show/hide time display (default true)
         val MAX_VOLUME_PERCENT = intPreferencesKey("max_volume_percent")  // Parental volume cap, 0-100 (default 100 = no cap)
+        val DAILY_LIMIT_MINUTES = intPreferencesKey("daily_limit_minutes")  // 0 = unlimited
+        val LISTENED_DATE = stringPreferencesKey("listened_date")
+        val LISTENED_MS = longPreferencesKey("listened_ms")
+        val HIDDEN_PODCASTS = stringSetPreferencesKey("hidden_podcasts")
+        val CONTENT_FILTER = stringPreferencesKey("content_filter")  // Absent : tout afficher
+        val PODCASTS_ENABLED = booleanPreferencesKey("podcasts_enabled")  // Off by default
+        val READ_CHAPTERS = stringSetPreferencesKey("read_chapters")
         val SELECTED_STORY_IDS = stringSetPreferencesKey("selected_story_ids")  // Web mode: parent-picked subset. Key absent = not configured yet (show all).
     }
 
@@ -49,9 +59,16 @@ class AppSettings(private val context: Context) {
         prefs[Keys.MODE]?.let { runCatching { ContentMode.valueOf(it) }.getOrNull() } ?: ContentMode.WEB
     }
 
+    /** Chapitres de livres écoutés jusqu'au bout. */
+    val readChapters: Flow<Set<String>> = context.dataStore.data.map { it[Keys.READ_CHAPTERS].orEmpty() }
+
+    suspend fun markRead(chapterId: String) {
+        context.dataStore.edit { it[Keys.READ_CHAPTERS] = it[Keys.READ_CHAPTERS].orEmpty() + chapterId }
+    }
+
     val folderUri: Flow<String?> = context.dataStore.data.map { it[Keys.FOLDER_URI] }
 
-    val allowAiStories: Flow<Boolean> = context.dataStore.data.map { it[Keys.ALLOW_AI_STORIES] ?: true }
+    val contentUrl: Flow<String> = context.dataStore.data.map { it[Keys.CONTENT_URL] ?: DEFAULT_CONTENT_URL }
 
     val userAge: Flow<Int?> = context.dataStore.data.map { it[Keys.USER_AGE] }
 
@@ -63,11 +80,15 @@ class AppSettings(private val context: Context) {
 
     val showBatteryPercentage: Flow<Boolean> = context.dataStore.data.map { it[Keys.SHOW_BATTERY_PERCENTAGE] ?: true }  // Default to true
 
-    val nightModeEnabled: Flow<Boolean> = context.dataStore.data.map { it[Keys.NIGHT_MODE_ENABLED] ?: false }  // Default to false
-
-    val nightModeStart: Flow<String> = context.dataStore.data.map { it[Keys.NIGHT_MODE_START] ?: "21:00" }  // Default 21:00
-
-    val nightModeEnd: Flow<String> = context.dataStore.data.map { it[Keys.NIGHT_MODE_END] ?: "07:00" }  // Default 07:00
+    /** Les anciennes clés du mode nuit ne servent plus qu'à la reprise. */
+    val listeningHours: Flow<ListeningHours> = context.dataStore.data.map {
+        resolveListeningHours(
+            it[Keys.LISTENING_HOURS],
+            it[Keys.NIGHT_MODE_ENABLED] ?: false,
+            it[Keys.NIGHT_MODE_START] ?: "21:00",
+            it[Keys.NIGHT_MODE_END] ?: "07:00",
+        )
+    }
 
     val showTimeDisplay: Flow<Boolean> = context.dataStore.data.map { it[Keys.SHOW_TIME_DISPLAY] ?: true }  // Default to true
 
@@ -75,6 +96,70 @@ class AppSettings(private val context: Context) {
 
     // Null = parent hasn't configured a selection yet - treat as "show all" (backward compatible default).
     val selectedStoryIds: Flow<Set<String>?> = context.dataStore.data.map { it[Keys.SELECTED_STORY_IDS] }
+
+    val podcastsEnabled: Flow<Boolean> = context.dataStore.data.map { it[Keys.PODCASTS_ENABLED] ?: false }
+
+    val contentFilter: Flow<ContentFilter?> = context.dataStore.data.map { prefs ->
+        ContentFilter.entries.firstOrNull { it.name == prefs[Keys.CONTENT_FILTER] }
+    }
+
+    suspend fun setContentFilter(filter: ContentFilter?) {
+        context.dataStore.edit {
+            if (filter != null) it[Keys.CONTENT_FILTER] = filter.name else it.remove(Keys.CONTENT_FILTER)
+        }
+    }
+
+    val dailyLimitMinutes: Flow<Int> = context.dataStore.data.map { it[Keys.DAILY_LIMIT_MINUTES] ?: 0 }
+
+    /** Date et temps écouté, tels qu'enregistrés : à lire avec [listenedToday]. */
+    val listening: Flow<Pair<String?, Long>> = context.dataStore.data.map { it[Keys.LISTENED_DATE] to (it[Keys.LISTENED_MS] ?: 0L) }
+
+    suspend fun setDailyLimitMinutes(minutes: Int) {
+        context.dataStore.edit { it[Keys.DAILY_LIMIT_MINUTES] = minutes }
+    }
+
+    // ponytail: une clé par histoire commencée, jamais purgée pour les épisodes disparus.
+    suspend fun position(storyId: String): Long =
+        context.dataStore.data.first()[longPreferencesKey("position_$storyId")] ?: 0L
+
+    suspend fun setPosition(storyId: String, ms: Long) {
+        context.dataStore.edit {
+            val key = longPreferencesKey("position_$storyId")
+            if (ms > 0) it[key] = ms else it.remove(key)
+        }
+    }
+
+    /** Marque-page d'un livre : le chapitre où l'enfant en était. */
+    suspend fun bookmark(bookId: String): String? =
+        context.dataStore.data.first()[stringPreferencesKey("bookmark_$bookId")]
+
+    suspend fun setBookmark(bookId: String, chapterId: String?) {
+        context.dataStore.edit {
+            val key = stringPreferencesKey("bookmark_$bookId")
+            if (chapterId != null) it[key] = chapterId else it.remove(key)
+        }
+    }
+
+    suspend fun addListening(today: String, ms: Long) {
+        context.dataStore.edit {
+            it[Keys.LISTENED_MS] = listenedToday(it[Keys.LISTENED_DATE], it[Keys.LISTENED_MS] ?: 0L, today) + ms
+            it[Keys.LISTENED_DATE] = today
+        }
+    }
+
+    /** On mémorise les décochés : un podcast ajouté plus tard s'affiche d'office. */
+    val hiddenPodcasts: Flow<Set<String>> = context.dataStore.data.map { it[Keys.HIDDEN_PODCASTS].orEmpty() }
+
+    suspend fun setPodcastShown(id: String, shown: Boolean) {
+        context.dataStore.edit {
+            val hidden = it[Keys.HIDDEN_PODCASTS].orEmpty()
+            it[Keys.HIDDEN_PODCASTS] = if (shown) hidden - id else hidden + id
+        }
+    }
+
+    suspend fun setPodcastsEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.PODCASTS_ENABLED] = enabled }
+    }
 
     suspend fun setMode(mode: ContentMode) {
         context.dataStore.edit { it[Keys.MODE] = mode.name }
@@ -84,14 +169,19 @@ class AppSettings(private val context: Context) {
         context.dataStore.edit { it[Keys.FOLDER_URI] = uri }
     }
 
+    /** Switches story source: the cache and the story selection belong to the previous one. */
+    suspend fun setContentUrl(url: String) {
+        clearCache()
+        context.dataStore.edit {
+            it[Keys.CONTENT_URL] = url
+            it.remove(Keys.SELECTED_STORY_IDS)
+        }
+    }
+
     val lastIndex: Flow<Int> = context.dataStore.data.map { it[Keys.LAST_INDEX] ?: 0 }
 
     suspend fun setLastIndex(index: Int) {
         context.dataStore.edit { it[Keys.LAST_INDEX] = index }
-    }
-
-    suspend fun setAllowAiStories(allow: Boolean) {
-        context.dataStore.edit { it[Keys.ALLOW_AI_STORIES] = allow }
     }
 
     suspend fun setUserAge(age: Int?) {
@@ -116,16 +206,9 @@ class AppSettings(private val context: Context) {
         context.dataStore.edit { it[Keys.SHOW_BATTERY_PERCENTAGE] = show }
     }
 
-    suspend fun setNightModeEnabled(enabled: Boolean) {
-        context.dataStore.edit { it[Keys.NIGHT_MODE_ENABLED] = enabled }
-    }
-
-    suspend fun setNightModeStart(time: String) {
-        context.dataStore.edit { it[Keys.NIGHT_MODE_START] = time }
-    }
-
-    suspend fun setNightModeEnd(time: String) {
-        context.dataStore.edit { it[Keys.NIGHT_MODE_END] = time }
+    suspend fun setListeningHours(hours: ListeningHours) {
+        if (!hours.days.all(::isValidDay)) return
+        context.dataStore.edit { it[Keys.LISTENING_HOURS] = hours.encode() }
     }
 
     suspend fun setShowTimeDisplay(show: Boolean) {

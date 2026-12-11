@@ -6,42 +6,88 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.media.AudioManager
+import android.os.SystemClock
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
+import com.aroli.storybox.data.AppSettings
 import com.aroli.storybox.data.StoryItem
+import com.aroli.storybox.data.ContentFilter
+import com.aroli.storybox.data.kindsOf
+import com.aroli.storybox.data.positionToKeep
+import com.aroli.storybox.data.remainingMinutes
+import com.aroli.storybox.data.isQuotaReached
+import com.aroli.storybox.data.listenedToday
 import com.aroli.storybox.data.StoryRepository
 import com.aroli.storybox.data.FolderNavigableRepository
 import com.aroli.storybox.data.FilteredStoryRepository
+import com.aroli.storybox.data.NotEnoughSpaceException
+import com.aroli.storybox.data.PodcastRepository
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.time.LocalDate
+import java.time.LocalDateTime
 import kotlin.math.pow
 
 data class PlayerUiState(
     val stories: List<StoryItem> = emptyList(),
     val currentIndex: Int = 0,
     val isPlaying: Boolean = false,
+    val isBuffering: Boolean = false,  // Playback asked for, sound not there yet
+    val loadedId: String? = null,  // Item the player holds, which may differ from the one on screen
     val unavailableMessage: String? = null,
     val isLoading: Boolean = true,  // Tracks whether stories are still being loaded
     val canNavigateBack: Boolean = false,  // True if inside a subfolder (only when using LocalFolderRepository)
+    val rootKinds: Set<ContentFilter> = emptySet(),  // Livres et/ou podcasts détectés à l'accueil
+    val downloadingId: String? = null,  // Épisode en cours de téléchargement, un seul à la fois
+    val downloadPercent: Int = 0,
 )
 
-/** Wraps a single ExoPlayer instance: play/pause, wrap-around prev/next over the active repository's list. */
+/** Wraps a single ExoPlayer instance: play/pause and folder navigation over the active repository's list. */
 @OptIn(UnstableApi::class)
 class PlayerViewModel(application: Application) : AndroidViewModel(application) {
 
+    private companion object {
+        const val GRACE_MS = 5 * 60_000L
+        const val FADE_STEPS = 10
+        const val FOLDER_ERROR = "Dossier inaccessible"
+    }
+
     private var repository: StoryRepository? = null
     private var folderNavigableRepository: FolderNavigableRepository? = null  // For folder navigation (local SAF or web virtual folders)
+
+    private var downloadJob: Job? = null
+    private var openingJob: Job? = null
+
+    /** Dossiers ouverts : position quittée dans le parent (pour la retrouver au retour) et identifiant. */
+    private val parents = ArrayDeque<Parent>()
+    private class Parent(val index: Int, val folderId: String, val stories: List<StoryItem>)
+
+    /** Livre auquel appartient la piste dans le lecteur, pour son marque-page. Null hors d'un livre. */
+    private var playingBook: String? = null
 
     /** Index currently loaded into the player via setMediaItem+prepare, or null if nothing prepared yet. */
     private var preparedIndex: Int? = null
@@ -52,9 +98,33 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     private val _uiState = MutableStateFlow(PlayerUiState())
     val uiState: StateFlow<PlayerUiState> = _uiState.asStateFlow()
 
-    // Sources are always local (SAF file or pre-downloaded cache file) - the default 2.5s buffer-before-play
-    // threshold is a network-streaming safeguard we don't need, and was the main cause of a perceived delay
-    // when starting playback.
+    private val settings = AppSettings(application)
+
+    private var listeningJob: Job? = null
+
+    /** Date et heure d'un même instant, relues toutes les 10 s : plages et remise à zéro à minuit. */
+    private val clock = flow {
+        while (true) {
+            emit(LocalDateTime.now())
+            delay(10_000)
+        }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, LocalDateTime.now())
+
+    val listenedMs: StateFlow<Long> = combine(settings.listening, clock) { (date, ms), now -> listenedToday(date, ms, now.toLocalDate().toString()) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, 0L)
+
+    private val quotaReached = combine(settings.dailyLimitMinutes, settings.listening, clock) { limit, (date, ms), now ->
+        isQuotaReached(limit, listenedToday(date, ms, now.toLocalDate().toString()))
+    }
+
+    private val outsideHours = combine(settings.listeningHours, clock) { hours, now -> hours.isBlocked(now) }
+
+    /** Plage horaire ou temps du jour épuisé. Null tant que les réglages ne sont pas lus : rien ne démarre avant. */
+    val blocked: StateFlow<Boolean?> = combine(quotaReached, outsideHours) { quota, outside -> quota || outside }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    // The default 2.5s buffer-before-play threshold was the main cause of a perceived delay with local files.
+    // ponytail: podcasts stream with the same short threshold; raise it for them if Wi-Fi playback stutters.
     private val loadControl = DefaultLoadControl.Builder()
         .setBufferDurationsMs(
             DefaultLoadControl.DEFAULT_MIN_BUFFER_MS,
@@ -84,38 +154,184 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    /** Minutes avant le blocage, pour prévenir l'enfant. Null si rien ne limite. */
+    val remaining: StateFlow<Long?> = combine(
+        settings.dailyLimitMinutes, listenedMs, settings.listeningHours, clock,
+    ) { limit, listened, hours, now -> remainingMinutes(limit, listened, hours.msUntilEnd(now)) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
     init {
+        viewModelScope.launch {
+            blocked.map { it == true }.distinctUntilChanged().collectLatest {
+                player.pauseAtEndOfMediaItems = it  // temps écoulé : pas de chapitre suivant
+                if (it) stopAfterGrace()
+            }
+        }
         application.registerReceiver(noisyReceiver, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY))
         player.addListener(object : Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 _uiState.update { it.copy(isPlaying = isPlaying) }
+                countListening(isPlaying)
+            }
+
+            override fun onEvents(p: Player, events: Player.Events) {
+                val waiting = player.playbackState == Player.STATE_BUFFERING && player.playWhenReady
+                _uiState.update { it.copy(isBuffering = waiting) }
+            }
+
+            // Chapitre suivant enchaîné par le lecteur : l'écran et le marque-page suivent.
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                if (reason != Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) return
+                val id = mediaItem?.mediaId ?: return
+                val index = _uiState.value.stories.indexOfFirst { it.id == id }
+                preparedIndex = index.takeIf { it >= 0 }
+                _uiState.update { it.copy(loadedId = id, currentIndex = if (index >= 0) index else it.currentIndex) }
+                bookmark(id)
+            }
+
+            // Chapitre quitté parce qu'il s'est terminé : il est lu.
+            override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
+                if (reason == Player.DISCONTINUITY_REASON_AUTO_TRANSITION) markRead(oldPosition.mediaItem?.mediaId)
+            }
+
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                // Arrêt en fin de chapitre : le marque-page passe déjà au suivant.
+                if (reason != Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM) return
+                markRead(player.currentMediaItem?.mediaId)
+                val next = player.nextMediaItemIndex
+                if (next != C.INDEX_UNSET) bookmark(player.getMediaItemAt(next).mediaId)
+            }
+
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                if (playbackState != Player.STATE_ENDED) return
+                markRead(player.currentMediaItem?.mediaId)
+                markRead(playingBook)  // dernier chapitre terminé : coche sur la couverture
+                bookmark(null)  // livre fini
+            }
+
+            // Network errors surface here, not in preparePlayback's try/catch.
+            override fun onPlayerError(error: PlaybackException) {
+                if (preparedIndex == null) return
+                preparedIndex = null  // so that the next tap retries
+                val offline = error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ||
+                    error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT
+                val message = if (offline) "Indisponible hors ligne" else "Impossible de lire cette histoire"
+                _uiState.update { it.copy(unavailableMessage = message) }
             }
         })
     }
 
-    /** Loads [repository]'s story list and starts playback at [startIndex] (e.g. a restored per-profile bookmark). */
-    fun load(repository: StoryRepository, startIndex: Int = 0) {
-        this.repository = repository
-        this.folderNavigableRepository = extractFolderNavigableRepository(repository)
-        _uiState.update { it.copy(isLoading = true) }  // Mark as loading
-        viewModelScope.launch {
-            val stories = repository.list()
-            val index = startIndex.coerceIn(0, (stories.size - 1).coerceAtLeast(0))
-            val canNavigateBack = folderNavigableRepository?.canNavigateBack() ?: false
-            _uiState.update { it.copy(stories = stories, currentIndex = index, isLoading = false, canNavigateBack = canNavigateBack) }  // Mark loading complete
-            if (stories.isNotEmpty()) preparePlayback(index)
+    private fun markRead(chapterId: String?) {
+        if (playingBook == null || chapterId == null) return
+        viewModelScope.launch { settings.markRead(chapterId) }
+    }
+
+    private fun bookmark(chapterId: String?) {
+        val book = playingBook ?: return
+        viewModelScope.launch { settings.setBookmark(book, chapterId) }
+    }
+
+    /** Laisse 5 min à l'histoire en cours, puis baisse le son sur 10 s et met en pause. */
+    private suspend fun stopAfterGrace() {
+        val fadeAt = SystemClock.elapsedRealtime() + GRACE_MS - FADE_STEPS * 1_000
+        while (SystemClock.elapsedRealtime() < fadeAt) delay(1_000)
+        try {
+            for (step in FADE_STEPS downTo 1) {
+                player.volume = volumeFor(maxVolumePercent) * step / FADE_STEPS
+                delay(1_000)
+            }
+            player.pause()
+        } finally {
+            player.volume = volumeFor(maxVolumePercent)
         }
     }
 
-    /** Initializes the player with preloaded stories and prepares playback at [startIndex]. Used for startup optimization. */
-    fun loadWithInitialStories(repository: StoryRepository, stories: List<StoryItem>, startIndex: Int = 0) {
+    private suspend fun rememberPosition() {
+        val id = player.currentMediaItem?.mediaId ?: return
+        // En chargement, la position n'est pas fiable : la dernière enregistrée reste.
+        if (player.playbackState != Player.STATE_READY && player.playbackState != Player.STATE_ENDED) return
+        val ended = player.playbackState == Player.STATE_ENDED
+        settings.setPosition(id, if (ended) 0L else positionToKeep(player.currentPosition, player.duration))
+    }
+
+    /** Compte le temps où le son joue, écran allumé ou non, et l'enregistre toutes les 5 s et à l'arrêt. */
+    private fun countListening(isPlaying: Boolean) {
+        listeningJob?.cancel()
+        if (!isPlaying) return
+        listeningJob = viewModelScope.launch {
+            var last = SystemClock.elapsedRealtime()
+            suspend fun save() {
+                val now = SystemClock.elapsedRealtime()
+                val elapsed = now - last
+                last = now
+                settings.addListening(LocalDate.now().toString(), elapsed)
+                rememberPosition()
+            }
+            try {
+                while (true) {
+                    delay(5_000)
+                    save()
+                }
+            } finally {
+                withContext(NonCancellable) { save() }
+            }
+        }
+    }
+
+    /** Toucher un épisode : le lance, ou met en pause s'il joue déjà. */
+    fun selectEpisode(index: Int) {
+        if (index != _uiState.value.currentIndex) {
+            _uiState.update { it.copy(currentIndex = index, unavailableMessage = null) }
+        }
+        togglePlayPause()
+    }
+
+    /** Télécharge l'épisode [index] ; ignoré si un autre téléchargement est en cours. */
+    fun download(index: Int) {
+        val podcasts = repository as? PodcastRepository ?: return
+        val item = _uiState.value.stories.getOrNull(index) ?: return
+        if (item.isDownloaded != false || downloadJob?.isActive == true) return
+        _uiState.update { it.copy(downloadingId = item.id, downloadPercent = 0, unavailableMessage = null) }
+        downloadJob = viewModelScope.launch {
+            try {
+                podcasts.download(item) { percent -> _uiState.update { it.copy(downloadPercent = percent) } }
+                _uiState.update { state ->
+                    state.copy(stories = state.stories.map { if (it.id == item.id) it.copy(isDownloaded = true) else it })
+                }
+                // Préparé en flux et à l'arrêt : le prochain toucher prendra le fichier.
+                if (_uiState.value.loadedId == item.id && !player.isPlaying) {
+                    preparedIndex = null
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                val message = if (e is NotEnoughSpaceException) "Pas assez de place" else "Échec du téléchargement"
+                _uiState.update { it.copy(unavailableMessage = message) }
+            } finally {
+                _uiState.update { it.copy(downloadingId = null) }
+            }
+        }
+    }
+
+    /** Loads [repository]'s story list and starts playback at [startIndex] (e.g. a restored per-profile bookmark). */
+    fun load(repository: StoryRepository, startIndex: Int = 0) {
+        // Podcasts coupés par le parent : plus aucune requête.
+        if (repository !is PodcastRepository) downloadJob?.cancel()
         this.repository = repository
         this.folderNavigableRepository = extractFolderNavigableRepository(repository)
-        val index = startIndex.coerceIn(0, (stories.size - 1).coerceAtLeast(0))
-        val canNavigateBack = folderNavigableRepository?.canNavigateBack() ?: false
-        _uiState.value = PlayerUiState(stories = stories, currentIndex = index, isLoading = false, canNavigateBack = canNavigateBack)  // Already loaded
-        if (stories.isNotEmpty()) {
-            viewModelScope.launch {
+        parents.clear()  // le nouveau dépôt repart de l'accueil
+        _uiState.update { it.copy(isLoading = true) }  // Mark as loading
+        viewModelScope.launch {
+            val listed = listOrNull(repository)
+            val stories = listed.orEmpty()
+            val index = startIndex.coerceIn(0, (stories.size - 1).coerceAtLeast(0))
+            val canNavigateBack = folderNavigableRepository?.canNavigateBack() ?: false
+            _uiState.update { it.copy(stories = stories, currentIndex = index, isLoading = false, canNavigateBack = canNavigateBack, rootKinds = kindsOf(stories), unavailableMessage = FOLDER_ERROR.takeIf { listed == null }) }  // Mark loading complete
+            // Fermer le menu parent recharge la liste : l'histoire en cours ne doit pas s'arrêter pour autant.
+            // ponytail: elle joue jusqu'au bout même si le parent vient de la retirer.
+            if (player.isPlaying) {
+                preparedIndex = index.takeIf { stories.getOrNull(it)?.id == player.currentMediaItem?.mediaId }
+            } else if (stories.isNotEmpty()) {
                 preparePlayback(index)
             }
         }
@@ -124,14 +340,21 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     /** Prepares the current item on-demand if it wasn't already (e.g. right after entering a folder), then toggles play/pause. */
     fun togglePlayPause() {
         val index = _uiState.value.currentIndex
-        if (preparedIndex != index) {
+        // Hors des horaires ou temps épuisé : on peut mettre en pause, plus rien démarrer.
+        if (blocked.value != false && !player.isPlaying) return
+        // Revenu dans le livre pendant l'écoute, rien n'est « préparé » : toucher la piste en cours la met en pause.
+        if (player.isPlaying && player.currentMediaItem?.mediaId == _uiState.value.stories.getOrNull(index)?.id) {
+            player.pause()
+        } else if (preparedIndex != index) {
             viewModelScope.launch {
-                preparePlayback(index)
-                player.playWhenReady = true
+                // En cas d'échec, le lecteur porte encore l'histoire précédente : ne pas la relancer.
+                if (preparePlayback(index)) player.playWhenReady = true
             }
         } else if (player.isPlaying) {
             player.pause()
         } else {
+            // A finished story starts over.
+            if (player.playbackState == Player.STATE_ENDED) player.seekTo(0)
             player.play()
         }
     }
@@ -142,20 +365,22 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         maxVolumePercent = percent.coerceIn(0, 100)
         // Apply quadratic progression: (percent/100)^2 for more perceptible changes at lower volumes.
         // 100% -> 1.0, 50% -> 0.25 (4x quieter), 30% -> 0.09 (11x quieter), 10% -> 0.01 (100x quieter)
-        val logVolume = (maxVolumePercent / 100f).pow(2)
-        player.volume = logVolume
+        player.volume = volumeFor(maxVolumePercent)
     }
 
-    fun next() = navigate(+1)
-
-    fun previous() = navigate(-1)
+    private fun volumeFor(percent: Int): Float = (percent / 100f).pow(2)
 
     /** Enter a folder. Called when tapping a folder item. */
     fun openFolder(folder: StoryItem) {
-        if (!folder.isFolder || folderNavigableRepository == null) return
-        viewModelScope.launch {
+        // Un double appui empilerait deux fois le même parent : il faudrait deux retours.
+        if (!folder.isFolder || folderNavigableRepository == null || openingJob?.isActive == true) return
+        openingJob = viewModelScope.launch {
+            // La carte touchée reste sélectionnée au retour.
+            val opened = _uiState.value.stories.indexOfFirst { it.id == folder.id }.coerceAtLeast(0)
+            _uiState.update { it.copy(currentIndex = opened) }
+            parents.addLast(Parent(opened, folder.id, _uiState.value.stories))
             folderNavigableRepository!!.navigateInto(folder)
-            reloadStories()
+            reloadStories(startId = settings.bookmark(folder.id))
         }
     }
 
@@ -164,48 +389,71 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         if (folderNavigableRepository == null) return
         viewModelScope.launch {
             folderNavigableRepository!!.navigateBack()
-            reloadStories()
+            val parent = parents.removeLastOrNull() ?: return@launch reloadStories()
+            // La liste d'où l'on vient est réaffichée telle quelle : la reconstruire relit le dossier
+            // et chaque flux. Le menu parent, lui, recharge tout par load().
+            preparedIndex = null
+            val canNavigateBack = folderNavigableRepository?.canNavigateBack() ?: false
+            _uiState.update { it.copy(stories = parent.stories, currentIndex = parent.index, canNavigateBack = canNavigateBack, unavailableMessage = null) }
         }
     }
 
     /** Reload stories from current folder. */
-    private suspend fun reloadStories() {
+    private suspend fun reloadStories(startIndex: Int = 0, startId: String? = null) {
         val repo = repository ?: return
-        val stories = repo.list()
+        val listed = listOrNull(repo)
+        val stories = listed.orEmpty()
         val canNavigateBack = folderNavigableRepository?.canNavigateBack() ?: false
-        val index = 0  // Always start at first item when entering a folder
+        val marked = stories.indexOfFirst { it.id == startId }
+        val index = if (marked >= 0) marked else startIndex.coerceIn(0, (stories.size - 1).coerceAtLeast(0))
         preparedIndex = null  // Stale - belongs to the previous folder's list
-        _uiState.update { it.copy(stories = stories, currentIndex = index, canNavigateBack = canNavigateBack) }
+        _uiState.update { it.copy(stories = stories, currentIndex = index, canNavigateBack = canNavigateBack, unavailableMessage = FOLDER_ERROR.takeIf { listed == null }) }
         // Don't prepare playback automatically - wait for user to tap the item (onTogglePlayPause)
         // This avoids slow player.prepare() blocking the UI when entering a folder with many files
     }
 
-    private fun navigate(delta: Int) {
-        val state = _uiState.value
-        if (state.stories.isEmpty()) return
-        // Wrap-around at list ends.
-        val newIndex = (state.currentIndex + delta + state.stories.size) % state.stories.size
-        _uiState.update { it.copy(currentIndex = newIndex) }
-        viewModelScope.launch { preparePlayback(newIndex) }
+    /** Null si la liste est illisible, typiquement quand l'autorisation sur le dossier est perdue. */
+    private suspend fun listOrNull(repo: StoryRepository): List<StoryItem>? = try {
+        repo.list()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        null
     }
 
-    private suspend fun preparePlayback(index: Int) {
-        val repo = repository ?: return
-        val item = _uiState.value.stories.getOrNull(index) ?: return
+    /** Vrai seulement si le lecteur est prêt sur l'élément demandé. */
+    private suspend fun preparePlayback(index: Int): Boolean {
+        val repo = repository ?: return false
+        val stories = _uiState.value.stories
+        val item = stories.getOrNull(index) ?: return false
+        // Un fichier local dans un dossier est un chapitre : le livre entier forme la liste de lecture.
+        val book = parents.lastOrNull()?.folderId?.takeIf { item.audioUri.startsWith("content:") }
         // Skip playback if this is a folder
-        if (item.isFolder) return
-        try {
+        if (item.isFolder) return false
+        return try {
             val uri = repo.resolvePlayableUri(item)
-            _uiState.update { it.copy(unavailableMessage = null) }
-            player.setMediaItem(MediaItem.fromUri(uri))
+            rememberPosition()  // de l'histoire qu'on quitte
+            val startAt = settings.position(item.id)
+            if (_uiState.value.currentIndex != index) return false  // on est déjà passé à une autre
+            _uiState.update { it.copy(unavailableMessage = null, loadedId = item.id) }
+            val tracks = if (book == null) listOf(item to uri) else stories.filter { !it.isFolder }.map { it to it.audioUri }
+            playingBook = book
+            player.setMediaItems(
+                tracks.map { (track, trackUri) -> MediaItem.Builder().setUri(trackUri).setMediaId(track.id).build() },
+                tracks.indexOfFirst { it.first.id == item.id },
+                startAt,
+            )
+            bookmark(item.id)
             player.prepare()
             // Wait for a tap on the cover image (onTogglePlayPause) instead of auto-playing.
             player.playWhenReady = false
             preparedIndex = index
+            true
         } catch (e: Exception) {
             // Offline and not cached yet (GitHubContentRepository) - friendly fallback state.
             preparedIndex = null
-            _uiState.update { it.copy(unavailableMessage = "'${item.title}' unavailable offline") }
+            _uiState.update { it.copy(unavailableMessage = "Indisponible hors ligne") }
+            false
         }
     }
 

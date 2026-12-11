@@ -1,0 +1,193 @@
+package com.aroli.storybox.ui
+
+import android.text.format.DateUtils
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Card
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
+import com.aroli.storybox.R
+import com.aroli.storybox.data.ContentFilter
+import com.aroli.storybox.data.StoryItem
+
+private val CardWidth = 140.dp
+private val SidePadding = 24.dp
+
+/** Tous les niveaux : on fait glisser avec le doigt, on touche une carte pour ouvrir ou écouter. */
+@Composable
+internal fun StoryStrip(
+    stories: List<StoryItem>,
+    filter: ContentFilter?,
+    currentIndex: Int,
+    readIds: Set<String>,
+    isPlaying: Boolean,
+    isBuffering: Boolean,
+    downloadingId: String?,
+    downloadPercent: Int,
+    message: String?,
+    onSelect: (Int) -> Unit,
+    onDownload: (Int) -> Unit,
+    onOpenFolder: (StoryItem) -> Unit,
+    onBrowse: () -> Unit,
+    canNavigateBack: Boolean,
+    onGoBack: () -> Unit,
+) {
+    // Décalage qui amène la carte choisie au milieu ; en début et fin de liste, la bande bute d'elle-même.
+    val centering = with(LocalDensity.current) {
+        -((LocalConfiguration.current.screenWidthDp.dp - CardWidth) / 2 - SidePadding).roundToPx()
+    }
+    val listState = rememberLazyListState(currentIndex.coerceAtLeast(0), centering)
+    LaunchedEffect(listState.isScrollInProgress) { onBrowse() }
+    // Au changement de filtre, retour au début : sinon la liste reste accrochée à la vignette
+    // qu'on regardait et celles qui reviennent se rangent hors de l'écran, à gauche.
+    var shownFilter by remember { mutableStateOf(filter) }
+    if (shownFilter != filter) {
+        shownFilter = filter
+        listState.requestScrollToItem(0)
+    }
+    // Le chapitre suivant démarre seul : la bande le suit s'il sort de l'écran.
+    LaunchedEffect(currentIndex) {
+        // -1 : le filtre cache l'élément en cours.
+        if (currentIndex >= 0 && listState.layoutInfo.visibleItemsInfo.isNotEmpty() && listState.layoutInfo.visibleItemsInfo.none { it.index == currentIndex }) {
+            listState.animateScrollToItem(currentIndex, centering)
+        }
+    }
+
+    Column(modifier = Modifier.fillMaxSize().padding(top = 64.dp)) {
+        Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+            LazyRow(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(horizontal = SidePadding),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                itemsIndexed(stories, key = { _, story -> story.id }) { index, story ->
+                    val current = index == currentIndex
+                    Card(
+                        border = if (current) BorderStroke(3.dp, MaterialTheme.colorScheme.primary) else null,
+                        modifier = Modifier.animateItem().width(CardWidth).heightIn(max = 200.dp).fillMaxHeight().clickable { if (story.isFolder) onOpenFolder(story) else onSelect(index) },
+                    ) {
+                        // La pochette prend la hauteur que laissent le titre et la durée.
+                        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                            if (story.imageUri != null) {
+                                AsyncImage(
+                                    model = story.imageUri,
+                                    contentDescription = null,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            } else {
+                                // Sans image : la première lettre du titre.
+                                Text(
+                                    text = story.title.take(1).uppercase(),
+                                    style = MaterialTheme.typography.displayLarge,
+                                    modifier = Modifier.align(Alignment.Center),
+                                )
+                            }
+                            if (story.id in readIds) {
+                                Text(
+                                    text = "✓",
+                                    color = Color.White,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    modifier = Modifier.align(Alignment.TopEnd).padding(6.dp)
+                                        .background(Color(0xFF2E7D32), CircleShape).padding(horizontal = 8.dp, vertical = 2.dp)
+                                        .semantics { contentDescription = "Lu" },
+                                )
+                            }
+                            if (current && !story.isFolder) {
+                                PlaybackBadge(isPlaying, isBuffering, Modifier.align(Alignment.Center))
+                            }
+                        }
+                        // Hauteur fixée à deux lignes : les cartes restent alignées.
+                        Text(
+                            text = story.title,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = if (story.isFolder) Color(0xFFFFA500) else Color.Unspecified,  // dossiers en orange
+                            minLines = 2,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        )
+                        // Les livres n'ont ni durée ni téléchargement : la pochette prend la place.
+                        if (story.durationSeconds != null || story.isDownloaded != null) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Text(
+                                    text = story.durationSeconds?.let { DateUtils.formatElapsedTime(it) }.orEmpty(),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = Color.Gray,
+                                )
+                                // Seuls les épisodes de podcast se téléchargent.
+                                if (story.isDownloaded != null) {
+                                    DownloadButton(
+                                        done = story.isDownloaded,
+                                        percent = downloadPercent.takeIf { downloadingId == story.id },
+                                        busy = downloadingId != null,
+                                        onDownload = { onDownload(index) },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if (message != null) {
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodyMedium,
+                color = Color.Red,
+                modifier = Modifier.align(Alignment.CenterHorizontally),
+            )
+        }
+        if (canNavigateBack) {
+            Image(
+                painter = painterResource(id = R.drawable.aroli_retour_arrow),
+                contentDescription = "Retour",
+                modifier = Modifier.fillMaxWidth().height(72.dp).clickable(onClick = onGoBack),
+            )
+        } else {
+            // Place de la flèche réservée : les vignettes restent à la même hauteur d'un niveau à l'autre.
+            Spacer(Modifier.height(72.dp))
+        }
+    }
+}

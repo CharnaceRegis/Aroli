@@ -12,6 +12,8 @@ data class StoryItem(
     val ageMin: Int? = null,
     val ageMax: Int? = null,
     val isFolder: Boolean = false,  // True if this is a folder containing stories/subfolders
+    val durationSeconds: Long? = null,  // Connue pour les épisodes de podcast seulement
+    val isDownloaded: Boolean? = null,  // null : l'élément ne se télécharge pas
     val folder: String? = null,  // Web mode virtual folder path (e.g. "Classiques/Animaux"), null = root level
 )
 

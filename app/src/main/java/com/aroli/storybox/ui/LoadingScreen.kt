@@ -26,7 +26,7 @@ fun LoadingScreen() {
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Text(
-                text = "Loading...",
+                text = "Chargement...",
                 style = MaterialTheme.typography.bodyLarge,
                 fontSize = 14.sp,
                 color = Color.Gray,

@@ -35,7 +35,7 @@ fun NightModeScreen(
         // Night mode image in center
         Image(
             painter = painterResource(id = R.drawable.mode_nuit),
-            contentDescription = "Night mode - stories disabled",
+            contentDescription = "Mode nuit : histoires désactivées",
             modifier = Modifier
                 .fillMaxSize(0.8f),
         )
@@ -61,7 +61,7 @@ fun NightModeScreen(
         ) {
             Image(
                 painter = painterResource(id = R.drawable.aroli_reglages_80x80),
-                contentDescription = "Parent menu",
+                contentDescription = "Menu parent",
                 modifier = Modifier
                     .size(40.dp)
                     .clickable(onClick = onOpenParentMenu),

@@ -5,17 +5,27 @@ import android.net.Uri
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
 import java.io.IOException
 
-// Fixed at build time - not user-editable (content lives in this project's own repo).
-private const val GITHUB_OWNER = "gougoul88"
-private const val GITHUB_REPO = "Aroli"
-private const val GITHUB_BRANCH = "main"
-private const val RAW_CONTENT_BASE = "https://raw.githubusercontent.com/$GITHUB_OWNER/$GITHUB_REPO/$GITHUB_BRANCH/content"
+/** Default story source: the `content/` folder of this project's GitHub repo. */
+const val DEFAULT_CONTENT_URL = "https://raw.githubusercontent.com/gougoul88/Aroli/main/content"
+
+/**
+ * Validates a parent-typed story source address: HTTPS only (cleartext is blocked by Android), no query or
+ * fragment since file paths are appended to it. Blank = back to default. Null = rejected.
+ */
+fun normalizeContentUrl(input: String): String? {
+    val trimmed = input.trim().trimEnd('/')
+    if (trimmed.isEmpty()) return DEFAULT_CONTENT_URL
+    val url = trimmed.toHttpUrlOrNull() ?: return null
+    return if (url.isHttps && url.query == null && url.fragment == null) trimmed else null
+}
 
 @Serializable
 private data class ManifestStory(
@@ -37,8 +47,11 @@ private data class Manifest(
     val stories: List<ManifestStory> = emptyList(),
 )
 
-/** Fetches stories + audio/images straight from this project's GitHub repo's `content/` folder. */
-class GitHubContentRepository(private val context: Context) : StoryRepository, FolderNavigableRepository {
+/** Fetches stories + audio/images from a static HTTPS folder: `manifest.json`, `audio/`, `images/`. */
+class GitHubContentRepository(
+    private val context: Context,
+    private val baseUrl: String,
+) : StoryRepository, FolderNavigableRepository {
 
     private val client = OkHttpClient()
     private val json = Json { ignoreUnknownKeys = true }
@@ -94,8 +107,8 @@ class GitHubContentRepository(private val context: Context) : StoryRepository, F
     private fun toStoryItem(story: ManifestStory) = StoryItem(
         id = story.id,
         title = story.title,
-        audioUri = "$RAW_CONTENT_BASE/audio/${story.audioFile}",
-        imageUri = story.imageFile?.let { "$RAW_CONTENT_BASE/images/$it" },
+        audioUri = "$baseUrl/audio/${story.audioFile}",
+        imageUri = story.imageFile?.let { "$baseUrl/images/$it" },
         language = story.language,
         isAiGenerated = story.ai,
         publishedDate = story.publishedDate,
@@ -122,7 +135,8 @@ class GitHubContentRepository(private val context: Context) : StoryRepository, F
     override fun canNavigateBack(): Boolean = navigationHistory.isNotEmpty()
 
     override suspend fun resolvePlayableUri(item: StoryItem): String = withContext(Dispatchers.IO) {
-        val cached = File(audioCacheDir, "${item.id}.mp3")
+        // The id comes from a remote manifest: never let it escape the cache folder.
+        val cached = File(audioCacheDir, "${item.id.replace('/', '_')}.mp3")
         if (cached.exists()) return@withContext Uri.fromFile(cached).toString()
 
         try {
@@ -136,14 +150,16 @@ class GitHubContentRepository(private val context: Context) : StoryRepository, F
 
     private fun fetchManifest(): Manifest? {
         return try {
-            val request = Request.Builder().url("$RAW_CONTENT_BASE/manifest.json").build()
+            val request = Request.Builder().url("$baseUrl/manifest.json").build()
             client.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) return null
                 val body = response.body?.string() ?: return null
-                manifestCacheFile.writeText(body)
-                json.decodeFromString<Manifest>(body)
+                // Decode before caching: a wrong address can answer 200 with HTML.
+                json.decodeFromString<Manifest>(body).also { manifestCacheFile.writeText(body) }
             }
         } catch (e: IOException) {
+            null
+        } catch (e: SerializationException) {
             null
         }
     }
@@ -156,21 +172,9 @@ class GitHubContentRepository(private val context: Context) : StoryRepository, F
         return null  // Cache exists, let caller use cached version
     }
 
-    /** Force refresh the manifest from GitHub, overwriting cache. Called when opening Manage Stories. */
-    suspend fun forceRefreshManifest() = withContext(Dispatchers.IO) {
-        try {
-            val request = Request.Builder().url("$RAW_CONTENT_BASE/manifest.json").build()
-            client.newCall(request).execute().use { response ->
-                if (response.isSuccessful) {
-                    val body = response.body?.string()
-                    if (body != null) {
-                        manifestCacheFile.writeText(body)
-                    }
-                }
-            }
-        } catch (e: IOException) {
-            // Offline or network error - cache will be used on next list() call
-        }
+    /** Force refresh the manifest, overwriting cache. Called when opening Manage Stories. */
+    suspend fun forceRefreshManifest(): Unit = withContext(Dispatchers.IO) {
+        fetchManifest()  // Offline or invalid answer: the existing cache is kept for the next list() call
     }
 
     private fun readCachedManifest(): Manifest? {

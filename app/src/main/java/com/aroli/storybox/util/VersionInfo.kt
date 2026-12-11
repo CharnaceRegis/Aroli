@@ -2,6 +2,8 @@ package com.aroli.storybox.util
 
 import android.content.Context
 import android.content.pm.PackageManager
+import com.aroli.storybox.data.BACKUP_PARENT_CODE
+import com.aroli.storybox.data.DEFAULT_PARENT_CODE
 
 object VersionInfo {
     fun getAppVersion(context: Context): String {
@@ -14,48 +16,20 @@ object VersionInfo {
     }
 
     val RELEASE_NOTES = """
-        Version 1.1 (2026-10-09)
-        
-        ✨ New Features:
-        • Maximum volume limiter - protect children's hearing with a volume cap
-        • Logarithmic volume scaling - small slider changes produce more perceptible differences
-        • Improved installation scripts (install.bat & install.sh)
-        • Interactive setup wizard for kiosk mode enrollment
-        • Auto-launch app after installation
-        
-        🔧 Improvements:
-        • Volume control now uses quadratic progression for better sensitivity
-        • Installation scripts now prompt for kiosk mode setup
-        • Parent Settings includes new "Maximum Volume" slider (10-100%)
-        • Release assets on GitHub include both APK and install scripts
-        
-        📦 Technical:
-        • Player volume now capped at app level (independent of device volume)
-        • AppSettings.kt: Added maxVolumePercent preference
-        • PlayerViewModel: Logarithmic volume formula (percent/100)²
-        
-        ---
-        
-        Version 1.0 (2026-09-29)
-        
-        ✨ Features:
-        • Kiosk mode with Device Owner support (no unpin gesture)
-        • PIN-protected parent menu (default code: 000000, backup code: 568749)
-        • AI story filter with age-based recommendations
-        • Web mode (GitHub) and Local folder content support
-        • Tap-to-play story interface
-        • Dark theme for night-time viewing
-        
-        🔧 Settings:
-        • Change parent PIN code
-        • Enable/disable AI-generated stories
-        • Set child's age for content filtering
-        • Clear cache
-        
-        🎨 Interface:
-        • Full-screen kiosk interface
-        • No system navigation available
-        • Large touch targets for kids
+        Version 1.6
+
+        📚 Écouter :
+        • Dossier du téléphone ou contenu web (GitHub)
+        • Un dossier = un livre, avec sa couverture, ses chapitres cochés et la reprise
+        • Formats : mp3, ogg, m4a, m4b, wav
+        • Podcasts à choisir un par un et à télécharger (liste modifiable avec podcasts.txt)
+        • Filtres livres et podcasts à l'écran
+
+        👪 Réglages parents :
+        • Code d'accès (par défaut : $DEFAULT_PARENT_CODE, secours : $BACKUP_PARENT_CODE)
+        • Horaires d'écoute et durée maximale par jour
+        • Volume maximum et mise en veille
+        • Histoires web à choisir, avec filtres par âge, langue et IA
+        • Wi-Fi, mode kiosque
     """.trimIndent()
 }
-

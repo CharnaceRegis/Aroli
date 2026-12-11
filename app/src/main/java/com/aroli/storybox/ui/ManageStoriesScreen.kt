@@ -9,8 +9,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -50,7 +48,7 @@ import com.aroli.storybox.data.StoryItem
 @Composable
 fun ManageStoriesScreen(
     catalog: List<StoryItem>,
-    initiallySelectedIds: Set<String>?,  // null = not configured yet - everything currently treated as selected
+    initiallySelectedIds: Set<String>?,  // null = jamais configuré : l'écran enfant montre tout, mais ici rien n'est coché
     isLoading: Boolean,
     userAge: Int?,
     onUserAgeChange: (Int?) -> Unit,
@@ -99,9 +97,9 @@ fun ManageStoriesScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("Manage Stories", style = MaterialTheme.typography.headlineSmall)
+            Text("Gérer les histoires", style = MaterialTheme.typography.headlineSmall)
             IconButton(onClick = onClose) {
-                Icon(Icons.Default.Close, contentDescription = "Close")
+                Icon(Icons.Default.Close, contentDescription = "Fermer")
             }
         }
         
@@ -134,7 +132,7 @@ fun ManageStoriesScreen(
                                 ageInput = text.filter(Char::isDigit).take(2)
                                 onUserAgeChange(ageInput.toIntOrNull())
                             },
-                            label = { Text("Child Age") },
+                            label = { Text("Âge de l'enfant") },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             singleLine = true,
                             modifier = Modifier.weight(1f),
@@ -152,7 +150,7 @@ fun ManageStoriesScreen(
                                 value = selectedLanguageLabel,
                                 onValueChange = {},
                                 readOnly = true,
-                                label = { Text("Language") },
+                                label = { Text("Langue") },
                                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = showLanguageMenu) },
                                 modifier = Modifier
                                     .menuAnchor()
@@ -186,7 +184,7 @@ fun ManageStoriesScreen(
                             onCheckedChange = { showAiStories = it },
                         )
                         Text(
-                            "Show AI-Generated Stories",
+                            "Afficher les histoires générées par IA",
                             style = MaterialTheme.typography.bodySmall,
                         )
                     }
@@ -195,7 +193,7 @@ fun ManageStoriesScreen(
 
             // Info text
             Text(
-            "Age filter: ${if (childAge == 0) "Off" else "$childAge years"} | AI: ${if (showAiStories) "Yes" else "No"} | ${filteredCatalog.filter { it.id in selectedIds }.size}/${filteredCatalog.size} selected",
+            "Âge : ${if (childAge == 0) "tous" else "$childAge ans"} | IA : ${if (showAiStories) "oui" else "non"} | ${filteredCatalog.filter { it.id in selectedIds }.size}/${filteredCatalog.size} choisies",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(vertical = 12.dp),
             )
@@ -212,7 +210,7 @@ fun ManageStoriesScreen(
                 }
             } else if (filteredCatalog.isEmpty()) {
                 Text(
-                    "No stories match this age range",
+                    "Aucune histoire pour cet âge",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(vertical = 24.dp),
@@ -240,10 +238,10 @@ fun ManageStoriesScreen(
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
                             val ageRange = when {
-                                story.ageMin != null && story.ageMax != null -> "Ages ${story.ageMin}-${story.ageMax}"
-                                story.ageMin != null -> "Ages ${story.ageMin}+"
-                                story.ageMax != null -> "Up to age ${story.ageMax}"
-                                else -> "All ages"
+                                story.ageMin != null && story.ageMax != null -> "${story.ageMin}-${story.ageMax} ans"
+                                story.ageMin != null -> "Dès ${story.ageMin} ans"
+                                story.ageMax != null -> "Jusqu'à ${story.ageMax} ans"
+                                else -> "Tous âges"
                             }
                             Text(
                                 ageRange,
@@ -269,22 +267,23 @@ fun ManageStoriesScreen(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Button(
-                onClick = { selectedIds = filteredCatalog.map { it.id }.toSet() },
+                // Les deux boutons n'agissent que sur la liste affichée : le reste de la sélection est gardé.
+                onClick = { selectedIds = selectedIds + filteredCatalog.map { it.id } },
                 modifier = Modifier.weight(1f),
             ) {
-                Text("Select All")
+                Text("Tout cocher")
             }
             Button(
-                onClick = { selectedIds = emptySet() },
+                onClick = { selectedIds = selectedIds - filteredCatalog.map { it.id }.toSet() },
                 modifier = Modifier.weight(1f),
             ) {
-                Text("Deselect All")
+                Text("Tout décocher")
             }
             Button(
                 onClick = { onSave(selectedIds) },
                 modifier = Modifier.weight(1f),
             ) {
-                Text("Save")
+                Text("Enregistrer")
             }
         }
     }

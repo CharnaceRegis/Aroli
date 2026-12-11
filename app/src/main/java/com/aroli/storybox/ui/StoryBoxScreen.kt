@@ -1,13 +1,31 @@
 package com.aroli.storybox.ui
 
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
@@ -15,163 +33,70 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.Image
-import coil.compose.AsyncImage
+import com.aroli.storybox.data.ContentFilter
+import com.aroli.storybox.data.canFilter
+import com.aroli.storybox.data.visibleStories
 import com.aroli.storybox.data.StoryItem
 import com.aroli.storybox.R
 
 /**
- * Kid-facing 3-zone layout: left/right thirds are big prev/next tap targets, middle third shows
- * cover art (or filename fallback) and toggles play/pause on tap. The PIN-gated parent menu is a
- * small always-visible icon in the top-right corner.
- * Folder support: folders display with different color (orange), tap to enter. A back button appears at the bottom when inside a folder.
+ * Écran de l'enfant : une bande à faire glisser, à tous les niveaux. Les dossiers sont en orange.
+ * Le menu parent, protégé par code, est la petite icône en haut à droite.
  */
 @Composable
 fun StoryBoxScreen(
     stories: List<StoryItem>,
     currentIndex: Int,
+    readIds: Set<String>,
     unavailableMessage: String? = null,
-    onPrevious: () -> Unit,
-    onNext: () -> Unit,
-    onTogglePlayPause: () -> Unit,
+    isPlaying: Boolean = false,
+    isBuffering: Boolean = false,
+    downloadingId: String? = null,
+    downloadPercent: Int = 0,
+    onDownload: (Int) -> Unit = {},
+    onSelectEpisode: (Int) -> Unit = {},
+    onBrowse: () -> Unit = {},
     onOpenParentMenu: () -> Unit,
     onOpenFolder: (StoryItem) -> Unit = {},
     onGoBack: () -> Unit = {},
     canNavigateBack: Boolean = false,
+    rootKinds: Set<ContentFilter> = emptySet(),
     showBatteryPercentage: Boolean = true,
     showTimeDisplay: Boolean = true,
     currentTime: String = "",
+    filter: ContentFilter? = null,
+    onFilterChange: (ContentFilter?) -> Unit = {},
 ) {
-    val current = stories.getOrNull(currentIndex)
-    val isCurrentAFolder = current?.isFolder ?: false
-
+    // À la racine seulement : dans un livre ou une émission, il n'y a rien à départager.
+    val activeFilter = filter.takeIf { !canNavigateBack && canFilter(stories) }
+    val visible = visibleStories(stories, activeFilter)
+    val shown = visible.map { it.value }
     Box(modifier = Modifier.fillMaxSize()) {
-        Row(modifier = Modifier.fillMaxSize()) {
-            NavZone(
-                drawableResId = R.drawable.aroli_precedent_80x80,
-                contentDescription = "Previous",
-                onClick = onPrevious,
-                modifier = Modifier.weight(1f),
-            )
-
-            // Middle zone: displays content + optional back button
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight(),
-            ) {
-                if (canNavigateBack) {
-                    // When inside a folder: split layout with content on top and back button taking bottom space
-                    Column(
-                        modifier = Modifier.fillMaxSize(),
-                        verticalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        // Content area (top)
-                        Column(
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxWidth()
-                                .clickable(
-                                    enabled = stories.isNotEmpty(),
-                                    onClick = {
-                                        if (isCurrentAFolder) {
-                                            current?.let { onOpenFolder(it) }
-                                        } else {
-                                            onTogglePlayPause()
-                                        }
-                                    }
-                                ),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center,
-                        ) {
-                            if (current?.imageUri != null && !isCurrentAFolder) {
-                                AsyncImage(
-                                    model = current.imageUri,
-                                    contentDescription = current.title,
-                                    modifier = Modifier.fillMaxWidth(0.8f),
-                                )
-                            } else {
-                                Text(
-                                    text = current?.title ?: "No stories",
-                                    style = MaterialTheme.typography.headlineMedium,
-                                    color = if (isCurrentAFolder) Color(0xFFFFA500) else Color.Unspecified,  // Orange for folders
-                                )
-                            }
-                            if (unavailableMessage != null) {
-                                Text(
-                                    text = unavailableMessage,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = Color.Red,
-                                )
-                            }
-                        }
-
-                        // Back button area (bottom, full width)
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .fillMaxHeight(0.25f)  // Take 25% of remaining height
-                                .clickable(onClick = onGoBack),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Image(
-                                painter = painterResource(id = R.drawable.aroli_retour_arrow),
-                                contentDescription = "Back",
-                                modifier = Modifier.fillMaxSize(),
-                            )
-                        }
-                    }
-                } else {
-                    // Normal layout: just content, centered
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .clickable(
-                                enabled = stories.isNotEmpty(),
-                                onClick = {
-                                    if (isCurrentAFolder) {
-                                        current?.let { onOpenFolder(it) }
-                                    } else {
-                                        onTogglePlayPause()
-                                    }
-                                }
-                            ),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center,
-                    ) {
-                        if (current?.imageUri != null && !isCurrentAFolder) {
-                            AsyncImage(
-                                model = current.imageUri,
-                                contentDescription = current.title,
-                                modifier = Modifier.fillMaxWidth(0.8f),
-                            )
-                        } else {
-                            Text(
-                                text = current?.title ?: "No stories",
-                                style = MaterialTheme.typography.headlineMedium,
-                                color = if (isCurrentAFolder) Color(0xFFFFA500) else Color.Unspecified,  // Orange for folders
-                            )
-                        }
-                        if (unavailableMessage != null) {
-                            Text(
-                                text = unavailableMessage,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = Color.Red,
-                            )
-                        }
-                    }
-                }
-            }
-
-            NavZone(
-                drawableResId = R.drawable.aroli_suivant_80x80,
-                contentDescription = "Next",
-                onClick = onNext,
-                modifier = Modifier.weight(1f),
+        // Chaque niveau a sa propre position de défilement.
+        // Clé sur la liste non filtrée : un filtre ne doit pas recréer la bande, sinon rien ne s'anime.
+        key(stories.firstOrNull()?.id) {
+            StoryStrip(
+                stories = shown,
+                filter = activeFilter,
+                currentIndex = visible.indexOfFirst { it.index == currentIndex },
+                readIds = readIds,
+                isPlaying = isPlaying,
+                isBuffering = isBuffering,
+                downloadingId = downloadingId,
+                downloadPercent = downloadPercent,
+                message = unavailableMessage ?: "Aucune histoire".takeIf { stories.isEmpty() },
+                onSelect = { onSelectEpisode(visible[it].index) },
+                onDownload = { onDownload(visible[it].index) },
+                onOpenFolder = onOpenFolder,
+                onBrowse = onBrowse,
+                canNavigateBack = canNavigateBack,
+                onGoBack = onGoBack,
             )
         }
 
@@ -179,41 +104,51 @@ fun StoryBoxScreen(
         Row(
             modifier = Modifier
                 .align(Alignment.TopStart)
-                .padding(16.dp),
+                .padding(16.dp)
+                .height(48.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             BatteryIndicator(showPercentage = showBatteryPercentage)
-        }
-
-        // Time display in top-center
-        if (showTimeDisplay && currentTime.isNotEmpty()) {
-            Row(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(top = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = currentTime,
-                    style = MaterialTheme.typography.labelSmall,
-                    fontSize = 12.sp,
-                    color = Color.Gray,
-                )
+            // Une icône par sorte détectée. Dans un livre ou une émission : grisée, le choix reste cerclé.
+            // Un choix mémorisé dont la sorte a disparu reste enregistré, sans éteindre l'autre icône.
+            val choice = filter?.takeIf { it in rootKinds }
+            for ((value, icon, label) in listOf(
+                Triple(ContentFilter.BOOKS, R.drawable.aroli_livres, "Livres"),
+                Triple(ContentFilter.PODCASTS, R.drawable.aroli_podcasts, "Podcasts"),
+            )) {
+                if (value !in rootKinds) continue
+                // Retoucher le bouton choisi ramène tout.
+                FilterButton(
+                    icon, label,
+                    selected = choice == value,
+                    dimmed = choice != null && choice != value,
+                    enabled = !canNavigateBack,
+                ) {
+                    onFilterChange(value.takeIf { choice != value })
+                }
             }
         }
 
-        // Settings icon in top-right
+        // Heure et menu parent en haut à droite
         Row(
             modifier = Modifier
                 .align(Alignment.TopEnd)
-                .padding(16.dp),
+                .padding(16.dp)
+                .height(48.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            if (showTimeDisplay && currentTime.isNotEmpty()) {
+                Text(
+                    text = currentTime,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = Color.Gray,
+                )
+            }
             Image(
                 painter = painterResource(id = R.drawable.aroli_reglages_80x80),
-                contentDescription = "Parent menu",
+                contentDescription = "Menu parent",
                 modifier = Modifier
                     .size(40.dp)
                     .clickable(onClick = onOpenParentMenu),
@@ -222,23 +157,86 @@ fun StoryBoxScreen(
     }
 }
 
+/** Médaillon rond : le choisi est cerclé de crème, l'autre s'efface. Inactif, il est nettement éteint. */
 @Composable
-private fun NavZone(
-    drawableResId: Int,
-    contentDescription: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
+private fun FilterButton(icon: Int, label: String, selected: Boolean, dimmed: Boolean, enabled: Boolean, onClick: () -> Unit) {
+    Image(
+        painter = painterResource(icon),
+        contentDescription = label,
+        modifier = Modifier
+            .size(48.dp)
+            // Sur l'ensemble, pour éteindre aussi le cercle.
+            .alpha(if (!enabled) 0.35f else if (dimmed) 0.7f else 1f)
+            .clip(CircleShape)
+            .border(2.dp, if (selected) Color(0xFFEBDDBF) else Color.Transparent, CircleShape)
+            .selectable(selected = selected, enabled = enabled, role = Role.Button, onClick = onClick),
+    )
+}
+
+/** Télécharger, progression en cours, ou coche « sur le téléphone ». */
+@Composable
+internal fun DownloadButton(done: Boolean, percent: Int?, busy: Boolean, onDownload: () -> Unit) {
+    val modifier = Modifier.size(48.dp)
+    when {
+        done -> Icon(
+            imageVector = Icons.Filled.CheckCircle,
+            contentDescription = "Téléchargé",
+            tint = Color(0xFF4CAF50),
+            modifier = modifier,
+        )
+        percent != null -> Box(modifier, contentAlignment = Alignment.Center) {
+            CircularProgressIndicator(progress = { percent / 100f }, modifier = Modifier.fillMaxSize())
+            Text(text = "$percent", style = MaterialTheme.typography.labelSmall)
+        }
+        // Reste cliquable pendant un autre téléchargement, pour que le toucher ne lance pas la lecture.
+        else -> Icon(
+            painter = painterResource(R.drawable.ic_download),
+            contentDescription = "Télécharger",
+            tint = MaterialTheme.colorScheme.primary.copy(alpha = if (busy) 0.35f else 1f),
+            modifier = modifier.clickable(onClick = onDownload),
+        )
+    }
+}
+
+/** Pastille d'état : lecture possible, chargement ou son en cours. Elle ne se touche pas à part. */
+@Composable
+internal fun PlaybackBadge(isPlaying: Boolean, isBuffering: Boolean, modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
-            .fillMaxHeight()
-            .clickable(onClick = onClick),
+            .size(64.dp)
+            .background(Color.Black.copy(alpha = 0.7f), CircleShape),
         contentAlignment = Alignment.Center,
     ) {
-        Image(
-            painter = painterResource(id = drawableResId),
-            contentDescription = contentDescription,
-            modifier = Modifier.size(96.dp),
-        )
+        when {
+            isBuffering -> CircularProgressIndicator(color = Color.White, modifier = Modifier.size(36.dp))
+            isPlaying -> PlayingBars()
+            else -> Icon(
+                imageVector = Icons.Filled.PlayArrow,
+                contentDescription = "Lire",
+                tint = Color.White,
+                modifier = Modifier.size(48.dp),
+            )
+        }
+    }
+}
+
+/** Barres animées, à des rythmes différents pour évoquer le son. */
+@Composable
+private fun PlayingBars() {
+    val transition = rememberInfiniteTransition(label = "playing")
+    Row(
+        modifier = Modifier.height(32.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.Bottom,
+    ) {
+        for (duration in listOf(420, 300, 520, 360)) {
+            val level by transition.animateFloat(
+                initialValue = 0.2f,
+                targetValue = 1f,
+                animationSpec = infiniteRepeatable(tween(duration), RepeatMode.Reverse),
+                label = "bar",
+            )
+            Box(Modifier.width(6.dp).fillMaxHeight(level).background(Color.White))
+        }
     }
 }
