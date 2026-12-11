@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
@@ -26,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import com.aroli.storybox.R
 import com.aroli.storybox.data.ListeningHours
 import com.aroli.storybox.data.Slot
 import com.aroli.storybox.data.isValidDay
@@ -39,18 +39,13 @@ private fun clockText(minutes: Int) = "%02d:%02d".format(minutes / 60 % 24, minu
 fun ListeningHoursCard(hours: ListeningHours, onChange: (ListeningHours) -> Unit) {
     var editedDay by remember { mutableStateOf<Int?>(null) }
 
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .toggleable(value = hours.enabled, role = Role.Switch) { onChange(hours.copy(enabled = it)) }
-                .heightIn(min = 48.dp)
-                .padding(horizontal = 12.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
+    SettingsCard(spacing = 4.dp) {
+        SettingRow(
+            iconRes = R.drawable.ic_set_calendar,
+            text = "Plages d'écoute",
+            modifier = Modifier.toggleable(value = hours.enabled, role = Role.Switch) { onChange(hours.copy(enabled = it)) },
         ) {
-            Text("Plages d'écoute", style = MaterialTheme.typography.bodyMedium)
-            Switch(checked = hours.enabled, onCheckedChange = null)
+            Switch(checked = hours.enabled, onCheckedChange = null, colors = parentSwitchColors())
         }
         if (hours.enabled) {
             hours.days.forEachIndexed { day, slots ->
@@ -58,8 +53,8 @@ fun ListeningHoursCard(hours: ListeningHours, onChange: (ListeningHours) -> Unit
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable { editedDay = day }
-                        .heightIn(min = 48.dp)
-                        .padding(horizontal = 12.dp),
+                        .heightIn(min = 44.dp)
+                        .padding(start = 38.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -68,6 +63,7 @@ fun ListeningHoursCard(hours: ListeningHours, onChange: (ListeningHours) -> Unit
                         if (slots.isEmpty()) "Pas d'écoute ✎"
                         else slots.joinToString("  ") { "${clockText(it.start)}–${clockText(it.end)}" } + " ✎",
                         style = MaterialTheme.typography.bodySmall,
+                        color = ParentMuted,
                     )
                 }
             }

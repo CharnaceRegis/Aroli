@@ -49,7 +49,7 @@ fun ParentMenu(
         onShowBatteryPercentageChange = { save { setShowBatteryPercentage(it) } },
         dailyLimitMinutes = settings.dailyLimitMinutes,
         onDailyLimitChange = { save { setDailyLimitMinutes(it) } },
-        listenedMinutes = (listenedMs / 60_000).toInt(),
+        listenedSeconds = (listenedMs / 1000).toInt(),
         listeningHours = settings.listeningHours,
         onListeningHoursChange = { save { setListeningHours(it) } },
         showTimeDisplay = settings.showTimeDisplay,
