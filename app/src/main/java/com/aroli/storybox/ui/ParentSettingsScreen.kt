@@ -39,15 +39,19 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aroli.storybox.data.ContentMode
+import com.aroli.storybox.data.LibraryCheck
 import com.aroli.storybox.data.ListeningHours
 import com.aroli.storybox.data.normalizeContentUrl
+import kotlinx.coroutines.launch
 
 /** Écran « Réglages parents », protégé par le code. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -83,6 +87,9 @@ fun ParentSettingsScreen(
     hiddenPodcasts: Set<String>,
     podcasts: List<PodcastSource>,
     onPodcastShownChange: (String, Boolean) -> Unit,
+    libraryEmail: String,
+    libraryConfigured: Boolean,
+    onTestLibrary: suspend (email: String, password: String) -> LibraryCheck,
 ) {
     var showChangeCodeDialog by remember { mutableStateOf(false) }
     var contentUrlText by remember(contentUrl) { mutableStateOf(contentUrl) }
@@ -199,6 +206,8 @@ fun ParentSettingsScreen(
                 }
             }
         }
+
+        LibraryCard(libraryEmail, libraryConfigured, onTestLibrary)
 
         // Podcasts - streamed from fixed feeds, off by default
         Card(
@@ -428,4 +437,70 @@ private fun ChangeCodeDialog(onConfirm: (String) -> Unit, onDismiss: () -> Unit)
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Annuler") } },
     )
+}
+
+/** Compte Koofr de la bibliothèque en ligne. Le mot de passe enregistré n'est jamais réaffiché. */
+@Composable
+private fun LibraryCard(
+    email: String,
+    configured: Boolean,
+    onTest: suspend (email: String, password: String) -> LibraryCheck,
+) {
+    var emailText by remember(email) { mutableStateOf(email) }
+    // remember et pas rememberSaveable : le mot de passe ne part pas dans l'état sauvegardé.
+    var password by remember { mutableStateOf("") }
+    var message by remember { mutableStateOf<String?>(null) }
+    var testing by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text("Bibliothèque en ligne", style = MaterialTheme.typography.bodyMedium)
+            OutlinedTextField(
+                value = emailText,
+                onValueChange = { emailText = it },
+                label = { Text("E-mail du compte Koofr") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            OutlinedTextField(
+                value = password,
+                onValueChange = { password = it },
+                label = { Text("Mot de passe d'application") },
+                supportingText = if (configured) {
+                    { Text("Enregistré. Laisser vide pour le garder.") }
+                } else {
+                    null
+                },
+                visualTransformation = PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Button(
+                onClick = {
+                    scope.launch {
+                        testing = true
+                        message = null
+                        val check = onTest(emailText, password)
+                        message = check.message
+                        // Après un échec, la saisie reste : pas à retaper si c'était le Wi-Fi.
+                        if (check.ok) password = ""
+                        testing = false
+                    }
+                },
+                enabled = !testing && emailText.isNotBlank() && (configured || password.isNotBlank()),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(if (testing) "Test en cours…" else "Tester la connexion")
+            }
+            message?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+        }
+    }
 }

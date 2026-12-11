@@ -9,9 +9,11 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.io.File
+import java.util.Objects
 
 /** Default parent PIN (changeable in Parent Settings, not meant as real security - just a kid-proof gate). */
 const val DEFAULT_PARENT_CODE = "000000"
@@ -52,6 +54,9 @@ class AppSettings(private val context: Context) {
         val CONTENT_FILTER = stringPreferencesKey("content_filter")  // Absent : tout afficher
         val PODCASTS_ENABLED = booleanPreferencesKey("podcasts_enabled")  // Off by default
         val READ_CHAPTERS = stringSetPreferencesKey("read_chapters")
+        val KOOFR_EMAIL = stringPreferencesKey("koofr_email")
+        // En clair dans l'espace privé de l'appli (ADR 001) ; allowBackup="false" l'y retient.
+        val KOOFR_PASSWORD = stringPreferencesKey("koofr_password")
         val SELECTED_STORY_IDS = stringSetPreferencesKey("selected_story_ids")  // Web mode: parent-picked subset. Key absent = not configured yet (show all).
     }
 
@@ -240,6 +245,32 @@ class AppSettings(private val context: Context) {
 
     suspend fun setSelectedStoryIds(ids: Set<String>) {
         context.dataStore.edit { it[Keys.SELECTED_STORY_IDS] = ids }
+    }
+
+    val libraryEmail: Flow<String> = context.dataStore.data.map { it[Keys.KOOFR_EMAIL].orEmpty() }
+
+    val libraryConfigured: Flow<Boolean> = context.dataStore.data.map {
+        !it[Keys.KOOFR_EMAIL].isNullOrEmpty() && !it[Keys.KOOFR_PASSWORD].isNullOrEmpty()
+    }
+
+    /** Change avec le dossier ou le compte : un téléchargement en cours n'est alors plus le bon. */
+    val libraryTarget: Flow<Int> = context.dataStore.data.map {
+        Objects.hash(it[Keys.FOLDER_URI], it[Keys.KOOFR_EMAIL], it[Keys.KOOFR_PASSWORD])
+    }.distinctUntilChanged()
+
+    suspend fun libraryCredentials(): LibraryCredentials? {
+        val prefs = context.dataStore.data.first()
+        val email = prefs[Keys.KOOFR_EMAIL]?.takeIf { it.isNotEmpty() } ?: return null
+        val password = prefs[Keys.KOOFR_PASSWORD]?.takeIf { it.isNotEmpty() } ?: return null
+        return LibraryCredentials(email, password)
+    }
+
+    /** Mot de passe vide : celui déjà enregistré est conservé. */
+    suspend fun setLibraryAccount(email: String, password: String) {
+        context.dataStore.edit {
+            it[Keys.KOOFR_EMAIL] = email.trim()
+            if (password.isNotBlank()) it[Keys.KOOFR_PASSWORD] = password.trim()
+        }
     }
 
     /** Clears the on-disk manifest + downloaded-audio cache used by GitHubContentRepository. */

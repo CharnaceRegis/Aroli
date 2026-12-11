@@ -28,6 +28,9 @@ data class CurrentSettings(
     val dailyLimitMinutes: Int = 0,
     val contentFilter: ContentFilter? = null,
     val parentCode: String = DEFAULT_PARENT_CODE,
+    val libraryEmail: String = "",
+    // Jamais le mot de passe ici : le toString() de la data class le montrerait.
+    val libraryConfigured: Boolean = false,
 )
 
 /** Les réglages qui doivent être connus avant le premier affichage ; les autres gardent leur défaut. */
@@ -62,4 +65,6 @@ fun rememberCurrentSettings(appSettings: AppSettings, initial: CurrentSettings) 
     dailyLimitMinutes = appSettings.dailyLimitMinutes.collectAsStateWithLifecycle(initial.dailyLimitMinutes).value,
     contentFilter = appSettings.contentFilter.collectAsStateWithLifecycle(initial.contentFilter).value,
     parentCode = appSettings.parentCode.collectAsStateWithLifecycle(initial.parentCode).value,
+    libraryEmail = appSettings.libraryEmail.collectAsStateWithLifecycle(initial.libraryEmail).value,
+    libraryConfigured = appSettings.libraryConfigured.collectAsStateWithLifecycle(initial.libraryConfigured).value,
 )

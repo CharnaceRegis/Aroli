@@ -12,6 +12,8 @@ import com.aroli.storybox.data.AppSettings
 import com.aroli.storybox.data.GitHubContentRepository
 import com.aroli.storybox.data.PodcastSource
 import com.aroli.storybox.data.StoryItem
+import com.aroli.storybox.data.checkLibraryAccount
+import com.aroli.storybox.data.listLibrary
 import com.aroli.storybox.ui.ManageStoriesScreen
 import com.aroli.storybox.ui.ParentSettingsScreen
 import kotlinx.coroutines.launch
@@ -74,6 +76,17 @@ fun ParentMenu(
         podcasts = podcasts,
         onPodcastShownChange = { id, shown -> save { setPodcastShown(id, shown) } },
         onPodcastsEnabledChange = { save { setPodcastsEnabled(it) } },
+        libraryEmail = settings.libraryEmail,
+        libraryConfigured = settings.libraryConfigured,
+        onTestLibrary = { email, password ->
+            checkLibraryAccount(
+                email = email,
+                typedPassword = password,
+                savedPassword = appSettings.libraryCredentials()?.password,
+                list = { listLibrary(it) },
+                save = appSettings::setLibraryAccount,
+            )
+        },
     )
 }
 

@@ -6,7 +6,9 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.media.AudioManager
+import android.net.Uri
 import android.os.SystemClock
+import android.provider.DocumentsContract
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.annotation.OptIn
@@ -61,7 +63,7 @@ data class PlayerUiState(
     val isBuffering: Boolean = false,  // Playback asked for, sound not there yet
     val loadedId: String? = null,  // Item the player holds, which may differ from the one on screen
     val unavailableMessage: String? = null,
-    val isLoading: Boolean = true,  // Tracks whether stories are still being loaded
+    val isLoading: Boolean = true,  // Vrai seulement jusqu'à la première liste
     val canNavigateBack: Boolean = false,  // True if inside a subfolder (only when using LocalFolderRepository)
     val rootKinds: Set<ContentFilter> = emptySet(),  // Livres et/ou podcasts détectés à l'accueil
     val downloadingId: String? = null,  // Épisode en cours de téléchargement, un seul à la fois
@@ -334,7 +336,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         this.repository = repository
         this.folderNavigableRepository = extractFolderNavigableRepository(repository)
         parents.clear()  // le nouveau dépôt repart de l'accueil
-        _uiState.update { it.copy(isLoading = true) }  // Mark as loading
+        // Un rechargement garde la liste affichée : l'écran de chargement ne revient pas.
         viewModelScope.launch {
             val listed = listOrNull(repository)
             val stories = listed.orEmpty()
@@ -522,6 +524,19 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             _uiState.update { it.copy(unavailableMessage = "Indisponible hors ligne") }
             false
         }
+    }
+
+    /** Livre retiré de la boîte : le son s'arrête et le lecteur oublie ses fichiers. */
+    fun forgetBook(folderId: String) {
+        val book = playingBook ?: return
+        if (DocumentsContract.getDocumentId(Uri.parse(book)) != folderId) return
+        // La position se lit avant le premier point de suspension : le temps du chapitre reste.
+        viewModelScope.launch { rememberPosition() }
+        player.stop()  // avant de vider : une liste vidée en lecture passerait pour un livre fini
+        player.clearMediaItems()
+        playingBook = null
+        preparedIndex = null
+        _uiState.update { it.copy(loadedId = null) }
     }
 
     override fun onCleared() {

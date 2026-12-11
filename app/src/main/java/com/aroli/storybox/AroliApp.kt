@@ -8,6 +8,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -16,14 +17,18 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.aroli.storybox.data.AppSettings
+import com.aroli.storybox.data.ContentMode
 import com.aroli.storybox.data.PODCAST_SOURCES
 import com.aroli.storybox.data.podcastName
 import com.aroli.storybox.data.podcastSources
 import com.aroli.storybox.data.refreshPodcastFeeds
+import com.aroli.storybox.data.removableFolder
 import com.aroli.storybox.player.PlayerViewModel
+import com.aroli.storybox.ui.LibraryScreen
 import com.aroli.storybox.ui.LoadingScreen
 import com.aroli.storybox.ui.NightModeScreen
 import com.aroli.storybox.ui.ParentCodeDialog
@@ -48,6 +53,7 @@ fun AroliApp(
     appSettings: AppSettings,
     initialSettings: CurrentSettings,
     playerViewModel: PlayerViewModel,
+    libraryViewModel: LibraryViewModel,
     onPickFolder: () -> Unit,
 ) {
     val settings = rememberCurrentSettings(appSettings, initialSettings)
@@ -57,10 +63,12 @@ fun AroliApp(
     val positions by appSettings.positions.collectAsStateWithLifecycle(emptyMap())
     val listenedMs by playerViewModel.listenedMs.collectAsStateWithLifecycle()
     val remaining by playerViewModel.remaining.collectAsStateWithLifecycle()
+    val library by libraryViewModel.state.collectAsStateWithLifecycle()
 
     var showSettings by remember { mutableStateOf(false) }
     var showCodeDialog by remember { mutableStateOf(false) }
     var showManageStories by remember { mutableStateOf(false) }
+    var showLibrary by remember { mutableStateOf(false) }
     var forceReloadKey by remember { mutableStateOf(0) }
     var newFeedPending by remember { mutableStateOf(false) }
     var showSleepMode by remember { mutableStateOf(false) }
@@ -122,12 +130,23 @@ fun AroliApp(
         }
     }
 
-    // Un nouveau flux recharge la liste, mais seulement à l'accueil : l'enfant n'est pas sorti de son livre.
+    // Un nouveau flux ou un livre emprunté recharge la liste, mais pas depuis un livre : le
+    // rechargement ramène à l'accueil. Dans la bibliothèque il passe inaperçu.
     LaunchedEffect(newFeedPending, uiState.canNavigateBack) {
         if (newFeedPending && !uiState.canNavigateBack) {
             newFeedPending = false
             forceReloadKey += 1
         }
+    }
+
+    // Un livre emprunté ou retiré : l'accueil suit, par le même chemin qu'un nouveau flux.
+    LaunchedEffect(library.boxChanges) {
+        if (library.boxChanges > 0) newFeedPending = true
+    }
+
+    // La nuit ou le quota ferment la bibliothèque : on ne la retrouve pas au réveil.
+    LaunchedEffect(blocked) {
+        if (blocked == true) showLibrary = false
     }
 
     // Noms des podcasts à cocher dans le menu parent.
@@ -148,10 +167,18 @@ fun AroliApp(
         }
     }
 
+    // L'écran reste allumé pendant un téléchargement.
+    val view = LocalView.current
+    val downloading = library.downloading != null
+    DisposableEffect(downloading) {
+        view.keepScreenOn = downloading
+        onDispose { view.keepScreenOn = false }
+    }
+
     // Auto-sleep timer: never while a story is playing; the countdown restarts when
     // playback stops or on any interaction (each key change restarts this effect).
-    LaunchedEffect(settings.sleepTimeoutMinutes, sleepCheckTimer, lastInteractionTime, uiState.isPlaying, showSettings, showCodeDialog, showSleepMode) {
-        if (settings.sleepTimeoutMinutes > 0 && !uiState.isPlaying && !showSettings && !showCodeDialog && !showSleepMode) {
+    LaunchedEffect(settings.sleepTimeoutMinutes, sleepCheckTimer, lastInteractionTime, uiState.isPlaying, showSettings, showCodeDialog, showSleepMode, downloading) {
+        if (settings.sleepTimeoutMinutes > 0 && !uiState.isPlaying && !downloading && !showSettings && !showCodeDialog && !showSleepMode) {
             delay(settings.sleepTimeoutMinutes * 60 * 1000L)
             showSleepMode = true
         }
@@ -199,6 +226,26 @@ fun AroliApp(
                     showCodeDialog = true
                 },
             )
+        } else if (showLibrary && blocked == false) {
+            LibraryScreen(
+                state = library,
+                coverRequest = libraryViewModel::coverRequest,
+                onDownload = { book ->
+                    onInteraction()
+                    libraryViewModel.download(book)
+                },
+                onRemove = { book ->
+                    onInteraction()
+                    // Le son s'arrête avant que les fichiers disparaissent.
+                    removableFolder(book.name, library.folders)?.let { playerViewModel.forgetBook(it.id) }
+                    libraryViewModel.remove(book)
+                },
+                onBrowse = ::onInteraction,
+                onClose = {
+                    showLibrary = false
+                    onInteraction()
+                },
+            )
         } else if (!uiState.isLoading && blocked == false) {
             // Composé sous l'ouverture dès que la liste est là : les couvertures se chargent
             // et le fondu ne démarre pas sur un écran encore à dessiner.
@@ -213,6 +260,10 @@ fun AroliApp(
                 onInteraction = ::onInteraction,
                 onOpenParentMenu = { showCodeDialog = true },
                 onFilterChange = { filter -> activity.lifecycleScope.launch { appSettings.setContentFilter(filter) } },
+                onOpenLibrary = {
+                    libraryViewModel.open()
+                    showLibrary = true
+                }.takeIf { settings.libraryConfigured && settings.mode == ContentMode.LOCAL && settings.folderUri != null },
             )
         }
 

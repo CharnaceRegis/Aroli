@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -30,6 +31,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -40,11 +42,11 @@ import com.aroli.storybox.R
 import kotlinx.coroutines.delay
 
 private val seedImages = listOf(
-    R.drawable.aroli_graine_10_80x80,
-    R.drawable.aroli_graine_25_80x80,
-    R.drawable.aroli_graine_50_80x80,
-    R.drawable.aroli_graine_75_80x80,
-    R.drawable.aroli_graine_100_80x80,
+    R.drawable.aroli_graine_10,
+    R.drawable.aroli_graine_25,
+    R.drawable.aroli_graine_50,
+    R.drawable.aroli_graine_75,
+    R.drawable.aroli_graine_100,
 )
 
 /** Images à enchaîner, en rangs de [seedImages] : une seule sur batterie, la pousse sur secteur. */
@@ -135,19 +137,19 @@ fun BatteryIndicator(showPercentage: Boolean = true) {
                 color = Color(0x1A000000),  // Transparent black (10% opacity)
                 shape = RoundedCornerShape(8.dp)
             )
-            .padding(horizontal = 12.dp, vertical = 2.dp),
+            .padding(horizontal = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
         Row(
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(2.dp),
+            modifier = Modifier.padding(horizontal = 2.dp),
         ) {
             // Battery image icon (with blinking effect if < 10%)
             Image(
                 painter = painterResource(id = drawableResId),
                 contentDescription = if (isPlugged.value) "Batterie en charge" else "Niveau de batterie",
-                modifier = Modifier.size(40.dp),
+                modifier = Modifier.size(48.dp).clip(CircleShape),  // les coins de l'image sont noirs
                 alpha = if (lowBattery) blinkingAlpha() else 1f,
             )
 

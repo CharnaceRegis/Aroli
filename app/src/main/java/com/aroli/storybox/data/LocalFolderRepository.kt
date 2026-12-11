@@ -8,8 +8,16 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
 
-private val SUPPORTED_AUDIO_EXTENSIONS = setOf("mp3", "ogg", "m4a", "m4b", "wav")
-private val SUPPORTED_IMAGE_EXTENSIONS = setOf("jpg", "jpeg", "png")
+internal val SUPPORTED_AUDIO_EXTENSIONS = setOf("mp3", "ogg", "m4a", "m4b", "wav")
+internal val SUPPORTED_IMAGE_EXTENSIONS = setOf("jpg", "jpeg", "png")
+
+/** La couverture parmi des noms de fichiers : celle nommée « cover » ou « folder », sinon la première. */
+internal fun coverName(names: List<String>): String? {
+    val images = names.filter { it.substringAfterLast('.', "").lowercase() in SUPPORTED_IMAGE_EXTENSIONS }
+        .sortedWith(naturalOrder)
+    return images.firstOrNull { it.substringBeforeLast('.').lowercase() in setOf("cover", "folder") }
+        ?: images.firstOrNull()
+}
 
 /** One row of the batched SAF children query - avoids per-file ContentResolver round-trips. */
 private data class DocEntry(val documentId: String, val name: String, val isDirectory: Boolean)
@@ -115,14 +123,14 @@ class LocalFolderRepository(
                 )
             }
         }
-        return entries
+        // Les dossiers masqués (téléchargement en cours) n'existent ni à l'accueil ni dans les durées.
+        return entries.filterNot { it.isDirectory && it.name.startsWith(".") }
     }
 
     private fun coverOf(entries: List<DocEntry>): DocEntry? {
-        val images = entries.filter { !it.isDirectory && it.name.substringAfterLast('.', "").lowercase() in SUPPORTED_IMAGE_EXTENSIONS }
-            .sortedWith(compareBy(naturalOrder) { it.name })
-        return images.firstOrNull { it.name.substringBeforeLast('.').lowercase() in setOf("cover", "folder") }
-            ?: images.firstOrNull()
+        val files = entries.filter { !it.isDirectory }
+        val name = coverName(files.map { it.name }) ?: return null
+        return files.firstOrNull { it.name == name }
     }
 
     /** Enter a folder. Expects a StoryItem with isFolder=true. */

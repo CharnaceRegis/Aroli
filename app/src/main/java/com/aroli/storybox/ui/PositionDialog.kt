@@ -95,6 +95,21 @@ internal fun ResetDialog(title: String, onConfirm: () -> Unit, onDismiss: () -> 
     }
 }
 
+/** Confirme « Retirer » ; [staysOnline] : le livre pourra être repris. */
+@Composable
+internal fun RemoveDialog(title: String, staysOnline: Boolean, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    KioskDialog(
+        title = title,
+        onDismiss = onDismiss,
+        actions = {
+            TextButton(onClick = onDismiss) { Text("Annuler") }
+            Button(onClick = onConfirm) { Text("Retirer") }
+        },
+    ) {
+        Text("Retirer ce livre de la boîte ?" + if (staysOnline) " Il reste dans la bibliothèque." else "")
+    }
+}
+
 /**
  * Boîte qui ne prend pas le focus : la barre de navigation reste commandée par l'activité, qui la masque.
  * Un AlertDialog ouvre une fenêtre focalisée, où le ◁ réapparaît.

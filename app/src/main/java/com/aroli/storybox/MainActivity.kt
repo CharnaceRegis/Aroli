@@ -22,11 +22,15 @@ import kotlinx.coroutines.runBlocking
 class MainActivity : ComponentActivity() {
 
     private val playerViewModel: PlayerViewModel by viewModels()
+    private val libraryViewModel: LibraryViewModel by viewModels()
     private lateinit var appSettings: AppSettings
 
     private val pickFolderLauncher = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) {
-            contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            // Écriture : les livres empruntés à la bibliothèque s'écrivent dans ce dossier.
+            contentResolver.takePersistableUriPermission(
+                uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+            )
             lifecycleScope.launch {
                 appSettings.setFolderUri(uri.toString())
                 appSettings.setMode(ContentMode.LOCAL)
@@ -50,6 +54,7 @@ class MainActivity : ComponentActivity() {
                     appSettings = appSettings,
                     initialSettings = initialSettings,
                     playerViewModel = playerViewModel,
+                    libraryViewModel = libraryViewModel,
                     onPickFolder = { pickFolderLauncher.launch(null) },
                 )
             }

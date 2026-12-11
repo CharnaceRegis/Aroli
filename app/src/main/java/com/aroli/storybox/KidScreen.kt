@@ -19,6 +19,7 @@ fun KidScreen(
     onInteraction: () -> Unit,  // tout geste de l'enfant repousse la mise en veille
     onOpenParentMenu: () -> Unit,
     onFilterChange: (ContentFilter?) -> Unit,
+    onOpenLibrary: (() -> Unit)?,
 ) {
     // La pastille ne reflète que l'élément affiché, pas un son resté d'un autre dossier.
     val isShownItemLoaded = uiState.loadedId == uiState.stories.getOrNull(uiState.currentIndex)?.id
@@ -55,6 +56,12 @@ fun KidScreen(
         onOpenParentMenu = {
             onInteraction()
             onOpenParentMenu()
+        },
+        onOpenLibrary = onOpenLibrary?.let { open ->
+            {
+                onInteraction()
+                open()
+            }
         },
         onOpenFolder = { folder ->
             onInteraction()
