@@ -6,6 +6,10 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
@@ -13,7 +17,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -103,14 +106,14 @@ fun StoryBoxScreen(
         ) {
             BatteryIndicator(showPercentage = showBatteryPercentage)
             if (showFilter) {
-                for ((value, label) in listOf(ContentFilter.BOOKS to "📚 Livres", ContentFilter.PODCASTS to "🎙 Podcasts")) {
-                    FilterChip(
-                        selected = filter == value,
-                        // Retoucher le bouton choisi ramène tout.
-                        onClick = { onFilterChange(value.takeIf { filter != value }) },
-                        label = { Text(label, style = MaterialTheme.typography.titleSmall) },
-                        modifier = Modifier.height(48.dp),
-                    )
+                for ((value, icon, label) in listOf(
+                    Triple(ContentFilter.BOOKS, R.drawable.aroli_livres, "Livres"),
+                    Triple(ContentFilter.PODCASTS, R.drawable.aroli_podcasts, "Podcasts"),
+                )) {
+                    // Retoucher le bouton choisi ramène tout.
+                    FilterButton(icon, label, selected = filter == value, dimmed = filter != null && filter != value) {
+                        onFilterChange(value.takeIf { filter != value })
+                    }
                 }
             }
         }
@@ -149,6 +152,21 @@ fun StoryBoxScreen(
             )
         }
     }
+}
+
+/** Médaillon rond : le choisi est cerclé de crème, l'autre s'efface. */
+@Composable
+private fun FilterButton(icon: Int, label: String, selected: Boolean, dimmed: Boolean, onClick: () -> Unit) {
+    Image(
+        painter = painterResource(icon),
+        contentDescription = label,
+        alpha = if (dimmed) 0.4f else 1f,
+        modifier = Modifier
+            .size(64.dp)
+            .clip(CircleShape)
+            .border(2.dp, if (selected) Color(0xFFEBDDBF) else Color.Transparent, CircleShape)
+            .selectable(selected = selected, role = Role.Button, onClick = onClick),
+    )
 }
 
 /** Télécharger, progression en cours, ou coche « sur le téléphone ». */
