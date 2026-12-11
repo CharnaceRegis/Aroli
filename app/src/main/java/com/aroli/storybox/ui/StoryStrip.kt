@@ -6,9 +6,11 @@ import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,6 +35,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -50,6 +53,8 @@ import coil.compose.AsyncImage
 import com.aroli.storybox.R
 import com.aroli.storybox.data.ContentFilter
 import com.aroli.storybox.data.StoryItem
+import com.aroli.storybox.data.listenedSeconds
+import kotlinx.coroutines.delay
 
 private val CardWidth = 140.dp
 private val SidePadding = 24.dp
@@ -63,6 +68,7 @@ private const val POP_TOTAL_MILLIS = POP_LAST_RANK * POP_STAGGER_MILLIS + POP_MI
 private val PopEasing = CubicBezierEasing(0.34f, 1.56f, 0.64f, 1f)
 
 /** Tous les niveaux : on fait glisser avec le doigt, on touche une carte pour ouvrir ou écouter. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun StoryStrip(
     stories: List<StoryItem>,
@@ -76,6 +82,10 @@ internal fun StoryStrip(
     downloadPercent: Int,
     message: String?,
     onSelect: (Int) -> Unit,
+    positionMs: (String) -> Long?,
+    savedPositions: Map<String, Long>,
+    onSeek: (String, Long) -> Unit,
+    onResetProgress: (StoryItem) -> Unit,
     onDownload: (Int) -> Unit,
     onOpenFolder: (StoryItem) -> Unit,
     onBrowse: () -> Unit,
@@ -108,6 +118,33 @@ internal fun StoryStrip(
         if (revealed) pop.animateTo(POP_TOTAL_MILLIS.toFloat(), tween(POP_TOTAL_MILLIS, POP_START_MILLIS, LinearEasing))
     }
 
+    var seeking by remember { mutableStateOf<StoryItem?>(null) }
+    seeking?.let { story ->
+        val duration = story.durationSeconds ?: return@let
+        PositionDialog(
+            title = story.title,
+            durationSeconds = duration,
+            startSeconds = (positionMs(story.id) ?: savedPositions[story.id] ?: 0L) / 1000,
+            onChoose = { seconds ->
+                onSeek(story.id, seconds * 1000)
+                seeking = null
+            },
+            onDismiss = { seeking = null },
+        )
+    }
+
+    var resetting by remember { mutableStateOf<StoryItem?>(null) }
+    resetting?.let { folder ->
+        ResetDialog(
+            title = folder.title,
+            onConfirm = {
+                onResetProgress(folder)
+                resetting = null
+            },
+            onDismiss = { resetting = null },
+        )
+    }
+
     Column(modifier = Modifier.fillMaxSize().padding(top = 64.dp)) {
         Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
             LazyRow(
@@ -129,7 +166,11 @@ internal fun StoryStrip(
                                 scaleX = 0.5f + 0.5f * PopEasing.transform(t)
                                 scaleY = scaleX
                             }
-                            .clickable { if (story.isFolder) onOpenFolder(story) else onSelect(index) },
+                            .combinedClickable(
+                                onClick = { if (story.isFolder) onOpenFolder(story) else onSelect(index) },
+                                onLongClick = { if (story.isFolder) resetting = story else seeking = story }
+                                    .takeIf { story.isFolder || story.durationSeconds != null },
+                            ),
                     ) {
                         // La pochette prend la hauteur que laissent le titre et la durée.
                         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
@@ -147,7 +188,16 @@ internal fun StoryStrip(
                                     modifier = Modifier.align(Alignment.Center),
                                 )
                             }
-                            if (story.id in readIds) {
+                            // Un livre : temps écouté de tous ses chapitres, et coche quand il atteint le total.
+                            val listened = story.trackDurations?.let { listenedSeconds(it, savedPositions, readIds) }
+                            // Un podcast : épisodes écoutés sur le total.
+                            val heard = story.episodeIds?.count { it in readIds }
+                            val done = when {
+                                heard != null -> heard > 0 && heard == story.episodeIds.size
+                                story.isFolder -> listened != null && listened == story.durationSeconds
+                                else -> story.id in readIds
+                            }
+                            if (done) {
                                 Text(
                                     text = "✓",
                                     color = Color.White,
@@ -155,6 +205,23 @@ internal fun StoryStrip(
                                     modifier = Modifier.align(Alignment.TopEnd).padding(6.dp)
                                         .background(Color(0xFF2E7D32), CircleShape).padding(horizontal = 8.dp, vertical = 2.dp)
                                         .semantics { contentDescription = "Lu" },
+                                )
+                            }
+                            // Posé sur l'image, qui garde sa taille : « écoulé/durée » dès que la piste ou le livre est commencé.
+                            if (heard != null) {
+                                CornerBadge("$heard/${story.episodeIds.size}", Modifier.align(Alignment.BottomEnd))
+                            } else if (story.durationSeconds != null) {
+                                val live by produceState<Long?>(null, story.id) {
+                                    while (true) {
+                                        value = positionMs(story.id)
+                                        delay(500)
+                                    }
+                                }
+                                val elapsed = listened ?: ((live ?: savedPositions[story.id] ?: 0L) / 1000)
+                                val total = DateUtils.formatElapsedTime(story.durationSeconds)
+                                CornerBadge(
+                                    if (elapsed > 0) "${DateUtils.formatElapsedTime(elapsed)}/$total" else total,
+                                    Modifier.align(Alignment.BottomEnd),
                                 )
                             }
                             if (current && !story.isFolder) {
@@ -171,27 +238,19 @@ internal fun StoryStrip(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                         )
-                        // Les livres n'ont ni durée ni téléchargement : la pochette prend la place.
-                        if (story.durationSeconds != null || story.isDownloaded != null) {
+                        // Seuls les épisodes de podcast se téléchargent.
+                        if (story.isDownloaded != null) {
                             Row(
                                 modifier = Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween,
+                                horizontalArrangement = Arrangement.End,
                             ) {
-                                Text(
-                                    text = story.durationSeconds?.let { DateUtils.formatElapsedTime(it) }.orEmpty(),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = Color.Gray,
+                                DownloadButton(
+                                    done = story.isDownloaded,
+                                    percent = downloadPercent.takeIf { downloadingId == story.id },
+                                    busy = downloadingId != null,
+                                    onDownload = { onDownload(index) },
                                 )
-                                // Seuls les épisodes de podcast se téléchargent.
-                                if (story.isDownloaded != null) {
-                                    DownloadButton(
-                                        done = story.isDownloaded,
-                                        percent = downloadPercent.takeIf { downloadingId == story.id },
-                                        busy = downloadingId != null,
-                                        onDownload = { onDownload(index) },
-                                    )
-                                }
                             }
                         }
                     }
@@ -217,4 +276,15 @@ internal fun StoryStrip(
             Spacer(Modifier.height(72.dp))
         }
     }
+}
+
+@Composable
+private fun CornerBadge(text: String, modifier: Modifier) {
+    Text(
+        text = text,
+        color = Color.White,
+        style = MaterialTheme.typography.bodyMedium,
+        modifier = modifier.padding(6.dp)
+            .background(Color(0xB3000000), CircleShape).padding(horizontal = 8.dp, vertical = 2.dp),
+    )
 }

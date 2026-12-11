@@ -12,6 +12,7 @@ fun KidScreen(
     uiState: PlayerUiState,
     settings: CurrentSettings,
     readIds: Set<String>,
+    savedPositions: Map<String, Long>,
     revealed: Boolean,  // faux tant que l'ouverture du lancement couvre l'écran
     currentTime: String,
     player: PlayerViewModel,
@@ -22,6 +23,16 @@ fun KidScreen(
     // La pastille ne reflète que l'élément affiché, pas un son resté d'un autre dossier.
     val isShownItemLoaded = uiState.loadedId == uiState.stories.getOrNull(uiState.currentIndex)?.id
     StoryBoxScreen(
+        positionMs = player::positionMs,
+        savedPositions = savedPositions,
+        onSeek = { id, ms ->
+            onInteraction()
+            player.seek(id, ms)
+        },
+        onResetProgress = { folder ->
+            onInteraction()
+            player.resetProgress(folder)
+        },
         stories = uiState.stories,
         currentIndex = uiState.currentIndex,
         readIds = readIds,

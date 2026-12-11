@@ -13,12 +13,12 @@ fun remainingMinutes(limitMinutes: Int, listenedMs: Long, msUntilSlotEnd: Long?)
 /** Palier d'annonce atteint (30, 15, 5, 1), ou null au-delà de 30 min. */
 fun warningStep(remainingMinutes: Long): Int? = listOf(1, 5, 15, 30).firstOrNull { remainingMinutes <= it }
 
-/** Position à retenir : le tout début et la toute fin repartent de zéro. Durée négative = inconnue. */
-fun positionToKeep(positionMs: Long, durationMs: Long): Long = when {
-    positionMs < 10_000 -> 0L
-    durationMs > 0 && positionMs > durationMs - 15_000 -> 0L
-    else -> positionMs
-}
+/** Dans les 15 dernières secondes, la piste est finie. Durée négative = inconnue. */
+fun nearEnd(positionMs: Long, durationMs: Long): Boolean = durationMs > 0 && positionMs > durationMs - 15_000
+
+/** Position à retenir : toute piste commencée la garde, une piste finie repart de zéro. */
+fun positionToKeep(positionMs: Long, durationMs: Long): Long =
+    if (nearEnd(positionMs, durationMs)) 0L else positionMs
 
 /** Temps écouté aujourd'hui : un compteur daté d'un autre jour vaut zéro. */
 fun listenedToday(storedDate: String?, storedMs: Long, today: String): Long =
@@ -27,3 +27,9 @@ fun listenedToday(storedDate: String?, storedMs: Long, today: String): Long =
 /** Une limite à 0 signifie illimité. */
 fun isQuotaReached(limitMinutes: Int, listenedMs: Long): Boolean =
     limitMinutes > 0 && listenedMs >= limitMinutes * 60_000L
+
+/** Temps écouté d'un livre, en secondes : un chapitre lu compte en entier, un autre jusqu'à sa position. */
+fun listenedSeconds(durations: Map<String, Long>, positionsMs: Map<String, Long>, readIds: Set<String>): Long =
+    durations.entries.sumOf { (id, duration) ->
+        if (id in readIds) duration else ((positionsMs[id] ?: 0L) / 1000).coerceIn(0, duration)
+    }

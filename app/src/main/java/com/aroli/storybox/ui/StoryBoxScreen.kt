@@ -61,6 +61,10 @@ fun StoryBoxScreen(
     downloadPercent: Int = 0,
     onDownload: (Int) -> Unit = {},
     onSelectEpisode: (Int) -> Unit = {},
+    positionMs: (String) -> Long? = { null },
+    savedPositions: Map<String, Long> = emptyMap(),
+    onSeek: (String, Long) -> Unit = { _, _ -> },
+    onResetProgress: (StoryItem) -> Unit = {},
     onBrowse: () -> Unit = {},
     revealed: Boolean = true,
     onOpenParentMenu: () -> Unit,
@@ -94,6 +98,10 @@ fun StoryBoxScreen(
                 downloadPercent = downloadPercent,
                 message = unavailableMessage ?: "Aucune histoire".takeIf { stories.isEmpty() },
                 onSelect = { onSelectEpisode(visible[it].index) },
+                positionMs = positionMs,
+                savedPositions = savedPositions,
+                onSeek = onSeek,
+                onResetProgress = onResetProgress,
                 onDownload = { onDownload(visible[it].index) },
                 onOpenFolder = onOpenFolder,
                 onBrowse = onBrowse,
@@ -187,7 +195,8 @@ internal fun DownloadButton(done: Boolean, percent: Int?, busy: Boolean, onDownl
             modifier = modifier,
         )
         percent != null -> Box(modifier, contentAlignment = Alignment.Center) {
-            CircularProgressIndicator(progress = { percent / 100f }, modifier = Modifier.fillMaxSize())
+            // La marge de la coche (4 dp) : sans elle le cercle mord sur le bord de la carte.
+            CircularProgressIndicator(progress = { percent / 100f }, modifier = Modifier.fillMaxSize().padding(4.dp))
             Text(text = "$percent", style = MaterialTheme.typography.labelSmall)
         }
         // Reste cliquable pendant un autre téléchargement, pour que le toucher ne lance pas la lecture.
