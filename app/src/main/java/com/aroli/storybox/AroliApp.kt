@@ -25,6 +25,7 @@ import com.aroli.storybox.ui.ParentCodeDialog
 import com.aroli.storybox.ui.SleepModeScreen
 import com.aroli.storybox.ui.TimeWarningBanner
 import com.aroli.storybox.util.VersionInfo
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -71,7 +72,7 @@ fun AroliApp(
     LaunchedEffect(settings.showTimeDisplay) {
         while (settings.showTimeDisplay) {
             val now = java.time.LocalTime.now()
-            currentTime = String.format("%02d:%02d", now.hour, now.minute)
+            currentTime = String.format(Locale.getDefault(), "%02d:%02d", now.hour, now.minute)
             delay(1000)
         }
     }

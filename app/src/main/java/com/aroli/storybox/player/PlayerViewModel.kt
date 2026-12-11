@@ -335,21 +335,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    /** Initializes the player with preloaded stories and prepares playback at [startIndex]. Used for startup optimization. */
-    fun loadWithInitialStories(repository: StoryRepository, stories: List<StoryItem>, startIndex: Int = 0) {
-        this.repository = repository
-        this.folderNavigableRepository = extractFolderNavigableRepository(repository)
-        val index = startIndex.coerceIn(0, (stories.size - 1).coerceAtLeast(0))
-        val canNavigateBack = folderNavigableRepository?.canNavigateBack() ?: false
-        downloadJob?.cancel()
-        _uiState.value = PlayerUiState(stories = stories, currentIndex = index, isLoading = false, canNavigateBack = canNavigateBack)  // Already loaded
-        if (stories.isNotEmpty()) {
-            viewModelScope.launch {
-                preparePlayback(index)
-            }
-        }
-    }
-
     /** Prepares the current item on-demand if it wasn't already (e.g. right after entering a folder), then toggles play/pause. */
     fun togglePlayPause() {
         val index = _uiState.value.currentIndex

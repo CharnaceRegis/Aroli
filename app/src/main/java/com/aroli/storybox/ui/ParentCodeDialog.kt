@@ -17,6 +17,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.aroli.storybox.data.BACKUP_PARENT_CODE
 
 /** Numeric-code gate shown before entering Parent Settings (replaces the old hidden-tap-gesture entry). */
 @Composable
@@ -28,7 +29,6 @@ fun ParentCodeDialog(
 ) {
     var input by remember { mutableStateOf("") }
     var error by remember { mutableStateOf(false) }
-    val backupCode = "568749"  // Backup security code
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -61,7 +61,7 @@ fun ParentCodeDialog(
         },
         confirmButton = {
             TextButton(onClick = { 
-                if (input == expectedCode || input == backupCode) {
+                if (input == expectedCode || input == BACKUP_PARENT_CODE) {
                     onSuccess()
                 } else {
                     error = true

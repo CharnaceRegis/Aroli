@@ -50,7 +50,7 @@ import com.aroli.storybox.data.ListeningHours
 import com.aroli.storybox.data.normalizeContentUrl
 import com.aroli.storybox.util.VersionInfo
 
-/** "Réglages parents" screen (PIN-gated): mode, folder, AI/age/language filters, code, quit. */
+/** Écran « Réglages parents », protégé par le code. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ParentSettingsScreen(
@@ -101,8 +101,6 @@ fun ParentSettingsScreen(
         activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         onDispose { previous?.let { activity.requestedOrientation = it } }
     }
-
-    // Note: AI story filtering is now managed in the Story Manager web tool
 
     Column(
         modifier = Modifier
@@ -193,7 +191,7 @@ fun ParentSettingsScreen(
                         Text("Gérer les histoires")
                     }
                     Text(
-                        "La gestion des histoires permet de signaler celles générées par IA et de filtrer par âge ou langue",
+                        "Choisir les histoires à afficher, avec des filtres par âge, langue et IA",
                         style = MaterialTheme.typography.bodySmall,
                         fontSize = 9.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,

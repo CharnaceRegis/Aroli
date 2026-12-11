@@ -129,17 +129,6 @@ fun BatteryIndicator(showPercentage: Boolean = true) {
     val drawableResId = seedImages[frames.getOrElse(frame) { frames.first() }]
     val lowBattery = percentage < 10 && !isPlugged.value
 
-    // Blinking animation for low battery (< 10%)
-    val infiniteTransition = rememberInfiniteTransition(label = "BatteryBlink")
-    val alpha by infiniteTransition.animateFloat(
-        initialValue = 1f,
-        targetValue = 0.3f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1600, easing = LinearEasing)
-        ),
-        label = "BatteryAlpha"
-    )
-
     Box(
         modifier = Modifier
             .background(
@@ -159,7 +148,7 @@ fun BatteryIndicator(showPercentage: Boolean = true) {
                 painter = painterResource(id = drawableResId),
                 contentDescription = if (isPlugged.value) "Batterie en charge" else "Niveau de batterie",
                 modifier = Modifier.size(40.dp),
-                alpha = if (lowBattery) alpha else 1f,
+                alpha = if (lowBattery) blinkingAlpha() else 1f,
             )
 
             if (isPlugged.value && isFull.value) {
@@ -183,4 +172,19 @@ fun BatteryIndicator(showPercentage: Boolean = true) {
             }
         }
     }
+}
+
+// Appelée seulement batterie faible : l'animation redessine en continu tant qu'elle existe.
+@Composable
+private fun blinkingAlpha(): Float {
+    val infiniteTransition = rememberInfiniteTransition(label = "BatteryBlink")
+    val alpha by infiniteTransition.animateFloat(
+        initialValue = 1f,
+        targetValue = 0.3f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1600, easing = LinearEasing)
+        ),
+        label = "BatteryAlpha"
+    )
+    return alpha
 }

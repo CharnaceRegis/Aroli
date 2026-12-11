@@ -9,8 +9,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -50,7 +48,7 @@ import com.aroli.storybox.data.StoryItem
 @Composable
 fun ManageStoriesScreen(
     catalog: List<StoryItem>,
-    initiallySelectedIds: Set<String>?,  // null = not configured yet - everything currently treated as selected
+    initiallySelectedIds: Set<String>?,  // null = jamais configuré : l'écran enfant montre tout, mais ici rien n'est coché
     isLoading: Boolean,
     userAge: Int?,
     onUserAgeChange: (Int?) -> Unit,

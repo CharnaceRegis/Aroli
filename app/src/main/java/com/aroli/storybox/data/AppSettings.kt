@@ -34,7 +34,6 @@ class AppSettings(private val context: Context) {
         val FOLDER_URI = stringPreferencesKey("folder_uri")
         val CONTENT_URL = stringPreferencesKey("content_url")  // Web mode story source
         val LAST_INDEX = intPreferencesKey("last_index")
-        val ALLOW_AI_STORIES = booleanPreferencesKey("allow_ai_stories")
         val USER_AGE = intPreferencesKey("user_age")
         val PARENT_CODE = stringPreferencesKey("parent_code")
         val STORY_LANGUAGE = stringPreferencesKey("story_language")  // ISO 639-1 code: "fr", "en", etc.
@@ -70,8 +69,6 @@ class AppSettings(private val context: Context) {
     val folderUri: Flow<String?> = context.dataStore.data.map { it[Keys.FOLDER_URI] }
 
     val contentUrl: Flow<String> = context.dataStore.data.map { it[Keys.CONTENT_URL] ?: DEFAULT_CONTENT_URL }
-
-    val allowAiStories: Flow<Boolean> = context.dataStore.data.map { it[Keys.ALLOW_AI_STORIES] ?: true }
 
     val userAge: Flow<Int?> = context.dataStore.data.map { it[Keys.USER_AGE] }
 
@@ -185,10 +182,6 @@ class AppSettings(private val context: Context) {
 
     suspend fun setLastIndex(index: Int) {
         context.dataStore.edit { it[Keys.LAST_INDEX] = index }
-    }
-
-    suspend fun setAllowAiStories(allow: Boolean) {
-        context.dataStore.edit { it[Keys.ALLOW_AI_STORIES] = allow }
     }
 
     suspend fun setUserAge(age: Int?) {

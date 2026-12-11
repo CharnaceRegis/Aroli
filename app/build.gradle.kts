@@ -84,7 +84,6 @@ dependencies {
 
     // Playback
     implementation("androidx.media3:media3-exoplayer:1.4.1")
-    implementation("androidx.media3:media3-session:1.4.1")
 
     // Networking (GitHub-hosted manifest/audio fetch, Phase 3)
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
@@ -97,9 +96,6 @@ dependencies {
 
     // Manifest JSON parsing
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.1")
-
-    // SAF folder listing (LocalFolderRepository)
-    implementation("androidx.documentfile:documentfile:1.0.1")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
 
