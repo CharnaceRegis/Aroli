@@ -41,6 +41,7 @@ class AppSettings(private val context: Context) {
         val STORY_LANGUAGE = stringPreferencesKey("story_language")  // ISO 639-1 code: "fr", "en", etc.
         val SLEEP_TIMEOUT_MINUTES = intPreferencesKey("sleep_timeout_minutes")  // Auto-sleep timeout in minutes (default 10)
         val SHOW_BATTERY_PERCENTAGE = booleanPreferencesKey("show_battery_percentage")  // Show/hide battery percentage (default true)
+        val SHOW_PRESENTATION = booleanPreferencesKey("show_presentation")  // Présentation au prochain lancement (défaut true)
         val NIGHT_MODE_ENABLED = booleanPreferencesKey("night_mode_enabled")  // Enable/disable night mode (default false)
         val NIGHT_MODE_START = stringPreferencesKey("night_mode_start")  // Night mode start time (default "21:00")
         val NIGHT_MODE_END = stringPreferencesKey("night_mode_end")  // Night mode end time (default "07:00")
@@ -84,6 +85,8 @@ class AppSettings(private val context: Context) {
     val sleepTimeoutMinutes: Flow<Int> = context.dataStore.data.map { it[Keys.SLEEP_TIMEOUT_MINUTES] ?: 10 }  // Default to 10 minutes
 
     val showBatteryPercentage: Flow<Boolean> = context.dataStore.data.map { it[Keys.SHOW_BATTERY_PERCENTAGE] ?: true }  // Default to true
+
+    val showPresentation: Flow<Boolean> = context.dataStore.data.map { it[Keys.SHOW_PRESENTATION] ?: true }  // Une boîte neuve la montre
 
     /** Les anciennes clés du mode nuit ne servent plus qu'à la reprise. */
     val listeningHours: Flow<ListeningHours> = context.dataStore.data.map {
@@ -228,6 +231,10 @@ class AppSettings(private val context: Context) {
 
     suspend fun setShowBatteryPercentage(show: Boolean) {
         context.dataStore.edit { it[Keys.SHOW_BATTERY_PERCENTAGE] = show }
+    }
+
+    suspend fun setShowPresentation(show: Boolean) {
+        context.dataStore.edit { it[Keys.SHOW_PRESENTATION] = show }
     }
 
     suspend fun setListeningHours(hours: ListeningHours) {

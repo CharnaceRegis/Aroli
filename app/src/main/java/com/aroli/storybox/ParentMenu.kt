@@ -53,6 +53,8 @@ fun ParentMenu(
         listeningHours = settings.listeningHours,
         onListeningHoursChange = { save { setListeningHours(it) } },
         showTimeDisplay = settings.showTimeDisplay,
+        showPresentation = settings.showPresentation,
+        onShowPresentationChange = { save { setShowPresentation(it) } },
         onShowTimeDisplayChange = { save { setShowTimeDisplay(it) } },
         maxVolumePercent = settings.maxVolumePercent,
         onMaxVolumePercentChange = { save { setMaxVolumePercent(it) } },

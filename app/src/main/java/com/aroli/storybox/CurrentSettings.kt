@@ -24,6 +24,7 @@ data class CurrentSettings(
     val sleepTimeoutMinutes: Int = 10,
     val showBatteryPercentage: Boolean = true,
     val showTimeDisplay: Boolean = true,
+    val showPresentation: Boolean = true,
     val listeningHours: ListeningHours? = null,
     val dailyLimitMinutes: Int = 0,
     val contentFilter: ContentFilter? = null,
@@ -44,6 +45,8 @@ suspend fun AppSettings.readInitialSettings() = CurrentSettings(
     podcastsEnabled = podcastsEnabled.first(),
     hiddenPodcasts = hiddenPodcasts.first(),
     maxVolumePercent = maxVolumePercent.first(),
+    // Lu une fois ici : la présentation décidée au lancement ne bouge pas quand le parent coche la case.
+    showPresentation = showPresentation.first(),
 )
 
 /** Les réglages en direct : l'écran se redessine quand l'un d'eux change. */
@@ -61,6 +64,7 @@ fun rememberCurrentSettings(appSettings: AppSettings, initial: CurrentSettings) 
     sleepTimeoutMinutes = appSettings.sleepTimeoutMinutes.collectAsStateWithLifecycle(initial.sleepTimeoutMinutes).value,
     showBatteryPercentage = appSettings.showBatteryPercentage.collectAsStateWithLifecycle(initial.showBatteryPercentage).value,
     showTimeDisplay = appSettings.showTimeDisplay.collectAsStateWithLifecycle(initial.showTimeDisplay).value,
+    showPresentation = appSettings.showPresentation.collectAsStateWithLifecycle(initial.showPresentation).value,
     listeningHours = appSettings.listeningHours.collectAsStateWithLifecycle(initial.listeningHours).value,
     dailyLimitMinutes = appSettings.dailyLimitMinutes.collectAsStateWithLifecycle(initial.dailyLimitMinutes).value,
     contentFilter = appSettings.contentFilter.collectAsStateWithLifecycle(initial.contentFilter).value,

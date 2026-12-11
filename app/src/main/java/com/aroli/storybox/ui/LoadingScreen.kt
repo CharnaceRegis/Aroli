@@ -42,7 +42,7 @@ import com.aroli.storybox.R
 import kotlin.math.PI
 import kotlin.math.sin
 
-private val Ivory = Color(0xFFE8DCC8)
+internal val Ivory = Color(0xFFE8DCC8)
 private const val WRITING_MILLIS = 2000
 
 /** Position (en fraction de la zone), rayon en dp et décalage de scintillement d'une étoile. */
@@ -99,10 +99,7 @@ fun LoadingScreen() {
                     radius = halo,
                     alpha = (0.75f + 0.25f * sin(phase)) * appear(0, 800),
                 )
-                STARS.forEach { star ->
-                    val twinkle = 0.55f + 0.45f * sin(phase + star.shift)
-                    drawStar(Offset(size.width * star.x, size.height * star.y), star.radius.dp.toPx(), twinkle * appear(0, 800))
-                }
+                drawStars(phase, appear(0, 800))
             }
             Image(
                 painter = painterResource(id = R.drawable.icon_appli),
@@ -142,6 +139,26 @@ fun LoadingScreen() {
             },
         )
     }
+}
+
+/** Les étoiles qui scintillent, réparties dans toute la zone de dessin ; `alpha` sert à les faire apparaître. */
+private fun DrawScope.drawStars(phase: Float, alpha: Float) {
+    STARS.forEach { star ->
+        val twinkle = 0.55f + 0.45f * sin(phase + star.shift)
+        drawStar(Offset(size.width * star.x, size.height * star.y), star.radius.dp.toPx(), twinkle * alpha)
+    }
+}
+
+/** Le ciel étoilé de l'ouverture, réutilisé derrière les écrans de présentation. */
+@Composable
+internal fun Starfield(modifier: Modifier = Modifier) {
+    val phase by rememberInfiniteTransition(label = "stars").animateFloat(
+        initialValue = 0f,
+        targetValue = 2 * PI.toFloat(),
+        animationSpec = infiniteRepeatable(tween(2400, easing = LinearEasing)),
+        label = "phase",
+    )
+    Canvas(modifier = modifier) { drawStars(phase, 1f) }
 }
 
 /** Étoile à quatre branches, comme celles des illustrations. */
