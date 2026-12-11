@@ -60,7 +60,8 @@ internal fun StoryStrip(
     LaunchedEffect(listState.isScrollInProgress) { onBrowse() }
     // Le chapitre suivant démarre seul : la bande le suit s'il sort de l'écran.
     LaunchedEffect(currentIndex) {
-        if (listState.layoutInfo.visibleItemsInfo.isNotEmpty() && listState.layoutInfo.visibleItemsInfo.none { it.index == currentIndex }) {
+        // -1 : le filtre cache l'élément en cours.
+        if (currentIndex >= 0 && listState.layoutInfo.visibleItemsInfo.isNotEmpty() && listState.layoutInfo.visibleItemsInfo.none { it.index == currentIndex }) {
             listState.animateScrollToItem(currentIndex)
         }
     }

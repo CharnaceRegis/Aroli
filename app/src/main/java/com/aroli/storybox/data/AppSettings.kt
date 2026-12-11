@@ -50,6 +50,7 @@ class AppSettings(private val context: Context) {
         val LISTENED_DATE = stringPreferencesKey("listened_date")
         val LISTENED_MS = longPreferencesKey("listened_ms")
         val HIDDEN_PODCASTS = stringSetPreferencesKey("hidden_podcasts")
+        val CONTENT_FILTER = stringPreferencesKey("content_filter")  // Absent : tout afficher
         val PODCASTS_ENABLED = booleanPreferencesKey("podcasts_enabled")  // Off by default
         val READ_CHAPTERS = stringSetPreferencesKey("read_chapters")
         val SELECTED_STORY_IDS = stringSetPreferencesKey("selected_story_ids")  // Web mode: parent-picked subset. Key absent = not configured yet (show all).
@@ -100,6 +101,16 @@ class AppSettings(private val context: Context) {
     val selectedStoryIds: Flow<Set<String>?> = context.dataStore.data.map { it[Keys.SELECTED_STORY_IDS] }
 
     val podcastsEnabled: Flow<Boolean> = context.dataStore.data.map { it[Keys.PODCASTS_ENABLED] ?: false }
+
+    val contentFilter: Flow<ContentFilter?> = context.dataStore.data.map { prefs ->
+        ContentFilter.entries.firstOrNull { it.name == prefs[Keys.CONTENT_FILTER] }
+    }
+
+    suspend fun setContentFilter(filter: ContentFilter?) {
+        context.dataStore.edit {
+            if (filter != null) it[Keys.CONTENT_FILTER] = filter.name else it.remove(Keys.CONTENT_FILTER)
+        }
+    }
 
     val dailyLimitMinutes: Flow<Int> = context.dataStore.data.map { it[Keys.DAILY_LIMIT_MINUTES] ?: 0 }
 

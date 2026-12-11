@@ -168,6 +168,7 @@ class MainActivity : ComponentActivity() {
                     val showTimeDisplay by appSettings.showTimeDisplay.collectAsStateWithLifecycle(initialValue = true)
                     val maxVolumePercent by appSettings.maxVolumePercent.collectAsStateWithLifecycle(initialValue = initialMaxVolumePercent)
                     val selectedStoryIds by appSettings.selectedStoryIds.collectAsStateWithLifecycle(initialValue = initialSelectedStoryIds)
+                    val contentFilter by appSettings.contentFilter.collectAsStateWithLifecycle(initialValue = null)
                     val podcastsEnabled by appSettings.podcastsEnabled.collectAsStateWithLifecycle(initialValue = initialPodcastsEnabled)
                     val hiddenPodcasts by appSettings.hiddenPodcasts.collectAsStateWithLifecycle(initialValue = initialHiddenPodcasts)
                     val parentCode by appSettings.parentCode.collectAsStateWithLifecycle(initialValue = DEFAULT_PARENT_CODE)
@@ -407,6 +408,11 @@ class MainActivity : ComponentActivity() {
                                 showBatteryPercentage = showBatteryPercentage,
                                 showTimeDisplay = showTimeDisplay,
                                 currentTime = currentTime,
+                                filter = contentFilter,
+                                onFilterChange = { filter ->
+                                    lastInteractionTime = System.currentTimeMillis()
+                                    lifecycleScope.launch { appSettings.setContentFilter(filter) }
+                                },
                             )
                         }
 

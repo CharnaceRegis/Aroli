@@ -13,6 +13,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -34,6 +35,9 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.Image
+import com.aroli.storybox.data.ContentFilter
+import com.aroli.storybox.data.canFilter
+import com.aroli.storybox.data.visibleStories
 import com.aroli.storybox.data.StoryItem
 import com.aroli.storybox.R
 
@@ -61,21 +65,27 @@ fun StoryBoxScreen(
     showBatteryPercentage: Boolean = true,
     showTimeDisplay: Boolean = true,
     currentTime: String = "",
+    filter: ContentFilter? = null,
+    onFilterChange: (ContentFilter?) -> Unit = {},
 ) {
+    // À la racine seulement : dans un livre ou une émission, il n'y a rien à départager.
+    val showFilter = !canNavigateBack && canFilter(stories)
+    val visible = visibleStories(stories, filter.takeIf { showFilter })
+    val shown = visible.map { it.value }
     Box(modifier = Modifier.fillMaxSize()) {
         // Chaque niveau a sa propre position de défilement.
-        key(stories.firstOrNull()?.id) {
+        key(shown.firstOrNull()?.id) {
             StoryStrip(
-                stories = stories,
-                currentIndex = currentIndex,
+                stories = shown,
+                currentIndex = visible.indexOfFirst { it.index == currentIndex },
                 readIds = readIds,
                 isPlaying = isPlaying,
                 isBuffering = isBuffering,
                 downloadingId = downloadingId,
                 downloadPercent = downloadPercent,
                 message = unavailableMessage ?: "Aucune histoire".takeIf { stories.isEmpty() },
-                onSelect = onSelectEpisode,
-                onDownload = onDownload,
+                onSelect = { onSelectEpisode(visible[it].index) },
+                onDownload = { onDownload(visible[it].index) },
                 onOpenFolder = onOpenFolder,
                 onBrowse = onBrowse,
                 canNavigateBack = canNavigateBack,
@@ -92,6 +102,17 @@ fun StoryBoxScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             BatteryIndicator(showPercentage = showBatteryPercentage)
+            if (showFilter) {
+                for ((value, label) in listOf(ContentFilter.BOOKS to "📚 Livres", ContentFilter.PODCASTS to "🎙 Podcasts")) {
+                    FilterChip(
+                        selected = filter == value,
+                        // Retoucher le bouton choisi ramène tout.
+                        onClick = { onFilterChange(value.takeIf { filter != value }) },
+                        label = { Text(label, style = MaterialTheme.typography.titleSmall) },
+                        modifier = Modifier.height(48.dp),
+                    )
+                }
+            }
         }
 
         // Time display in top-center

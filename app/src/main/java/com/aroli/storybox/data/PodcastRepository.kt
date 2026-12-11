@@ -139,6 +139,21 @@ suspend fun refreshPodcastFeeds(
     added
 }
 
+/** Les deux boutons de l'écran enfant. Aucun choisi (null) : tout s'affiche. */
+enum class ContentFilter { BOOKS, PODCASTS }
+
+val StoryItem.isPodcast: Boolean get() = id.startsWith(FOLDER_PREFIX)
+
+/** Le filtre n'a de sens que s'il y a des livres et des podcasts à départager. */
+fun canFilter(stories: List<StoryItem>): Boolean = stories.any { it.isPodcast } && stories.any { !it.isPodcast }
+
+/** Les éléments à montrer, avec leur place dans la liste complète que suit le lecteur. */
+fun visibleStories(stories: List<StoryItem>, filter: ContentFilter?): List<IndexedValue<StoryItem>> {
+    val all = stories.withIndex().toList()
+    if (filter == null || !canFilter(stories)) return all
+    return all.filter { it.value.isPodcast == (filter == ContentFilter.PODCASTS) }
+}
+
 /**
  * Ajoute les podcasts à la racine de [delegate], un dossier par flux en cache.
  * [navigation] est celle du dépôt d'histoires, quand il a des dossiers.
