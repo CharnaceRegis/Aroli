@@ -66,7 +66,8 @@ private fun Activity.applyDeviceOwnerLockTaskConfigIfEnrolled() {
     dpm.addUserRestriction(admin, UserManager.DISALLOW_SAFE_BOOT)
     // setLockTaskFeatures n'existe qu'à partir d'API 28 ; avant, le lock task masque déjà tout.
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-        dpm.setLockTaskFeatures(admin, DevicePolicyManager.LOCK_TASK_FEATURE_NONE)
+        // Seul le menu d'extinction reste accessible : ni accueil, ni notifications, ni récentes.
+        dpm.setLockTaskFeatures(admin, DevicePolicyManager.LOCK_TASK_FEATURE_GLOBAL_ACTIONS)
     }
     // Impose Aroli comme écran d'accueil : c'est ce qui le lance au démarrage.
     val home = IntentFilter(Intent.ACTION_MAIN).apply {
