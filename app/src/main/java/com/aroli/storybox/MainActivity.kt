@@ -212,12 +212,13 @@ class MainActivity : ComponentActivity() {
                         }
                     }
 
-                    // Update time display every minute (or every second if preferred)
+                    // Relue chaque seconde pour changer pile avec la minute, y compris après une veille.
+                    // Une valeur identique ne redessine rien.
                     LaunchedEffect(showTimeDisplay) {
                         while (showTimeDisplay) {
                             val now = java.time.LocalTime.now()
                             currentTime = String.format("%02d:%02d", now.hour, now.minute)
-                            delay(60000)  // Update every minute
+                            delay(1000)
                         }
                     }
 
