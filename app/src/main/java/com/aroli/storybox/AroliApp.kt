@@ -52,6 +52,7 @@ fun AroliApp(
     var showCodeDialog by remember { mutableStateOf(false) }
     var showManageStories by remember { mutableStateOf(false) }
     var forceReloadKey by remember { mutableStateOf(0) }
+    var newFeedPending by remember { mutableStateOf(false) }
     var showSleepMode by remember { mutableStateOf(false) }
     var lastInteractionTime by remember { mutableStateOf(System.currentTimeMillis()) }
     var sleepCheckTimer by remember { mutableStateOf(0L) }  // Track sleep check cycles
@@ -99,7 +100,15 @@ fun AroliApp(
     LaunchedEffect(settings.podcastsEnabled, settings.hiddenPodcasts, settings.folderUri, showSettings) {
         if (settings.podcastsEnabled && !showSettings) {
             val sources = withContext(Dispatchers.IO) { podcastSources(activity.applicationContext, settings.folderUri) }
-            if (refreshPodcastFeeds(activity.podcastDirectory, settings.hiddenPodcasts, sources)) forceReloadKey += 1
+            if (refreshPodcastFeeds(activity.podcastDirectory, settings.hiddenPodcasts, sources)) newFeedPending = true
+        }
+    }
+
+    // Un nouveau flux recharge la liste, mais seulement à l'accueil : l'enfant n'est pas sorti de son livre.
+    LaunchedEffect(newFeedPending, uiState.canNavigateBack) {
+        if (newFeedPending && !uiState.canNavigateBack) {
+            newFeedPending = false
+            forceReloadKey += 1
         }
     }
 

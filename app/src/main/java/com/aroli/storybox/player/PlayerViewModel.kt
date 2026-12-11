@@ -73,6 +73,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     private companion object {
         const val GRACE_MS = 5 * 60_000L
         const val FADE_STEPS = 10
+        const val FOLDER_ERROR = "Dossier inaccessible"
     }
 
     private var repository: StoryRepository? = null
@@ -321,10 +322,11 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         parents.clear()  // le nouveau dépôt repart de l'accueil
         _uiState.update { it.copy(isLoading = true) }  // Mark as loading
         viewModelScope.launch {
-            val stories = repository.list()
+            val listed = listOrNull(repository)
+            val stories = listed.orEmpty()
             val index = startIndex.coerceIn(0, (stories.size - 1).coerceAtLeast(0))
             val canNavigateBack = folderNavigableRepository?.canNavigateBack() ?: false
-            _uiState.update { it.copy(stories = stories, currentIndex = index, isLoading = false, canNavigateBack = canNavigateBack, rootKinds = kindsOf(stories)) }  // Mark loading complete
+            _uiState.update { it.copy(stories = stories, currentIndex = index, isLoading = false, canNavigateBack = canNavigateBack, rootKinds = kindsOf(stories), unavailableMessage = FOLDER_ERROR.takeIf { listed == null }) }  // Mark loading complete
             // Fermer le menu parent recharge la liste : l'histoire en cours ne doit pas s'arrêter pour autant.
             // ponytail: elle joue jusqu'au bout même si le parent vient de la retirer.
             if (player.isPlaying) {
@@ -399,14 +401,24 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     /** Reload stories from current folder. */
     private suspend fun reloadStories(startIndex: Int = 0, startId: String? = null) {
         val repo = repository ?: return
-        val stories = repo.list()
+        val listed = listOrNull(repo)
+        val stories = listed.orEmpty()
         val canNavigateBack = folderNavigableRepository?.canNavigateBack() ?: false
         val marked = stories.indexOfFirst { it.id == startId }
         val index = if (marked >= 0) marked else startIndex.coerceIn(0, (stories.size - 1).coerceAtLeast(0))
         preparedIndex = null  // Stale - belongs to the previous folder's list
-        _uiState.update { it.copy(stories = stories, currentIndex = index, canNavigateBack = canNavigateBack, unavailableMessage = null) }
+        _uiState.update { it.copy(stories = stories, currentIndex = index, canNavigateBack = canNavigateBack, unavailableMessage = FOLDER_ERROR.takeIf { listed == null }) }
         // Don't prepare playback automatically - wait for user to tap the item (onTogglePlayPause)
         // This avoids slow player.prepare() blocking the UI when entering a folder with many files
+    }
+
+    /** Null si la liste est illisible, typiquement quand l'autorisation sur le dossier est perdue. */
+    private suspend fun listOrNull(repo: StoryRepository): List<StoryItem>? = try {
+        repo.list()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        null
     }
 
     /** Vrai seulement si le lecteur est prêt sur l'élément demandé. */
