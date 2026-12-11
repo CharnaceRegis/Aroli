@@ -34,7 +34,7 @@ val PODCAST_SOURCES = listOf(
 private const val MAX_FEED_BYTES = 10L * 1024 * 1024
 private const val MAX_ADDED_FEED_BYTES = 5L * 1024 * 1024  // flux de podcasts.txt, non mesurés
 private const val MAX_EPISODE_BYTES = 150L * 1024 * 1024
-private const val MIN_FREE_BYTES = 200L * 1024 * 1024  // laissé libre sur le téléphone
+internal const val MIN_FREE_BYTES = 200L * 1024 * 1024  // laissé libre sur le téléphone
 
 private const val FOLDER_PREFIX = "podcast:"
 

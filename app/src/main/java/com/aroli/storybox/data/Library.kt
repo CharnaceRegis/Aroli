@@ -1,6 +1,8 @@
 package com.aroli.storybox.data
 
 import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
 import java.io.StringReader
 import java.util.concurrent.TimeUnit
 import javax.xml.parsers.DocumentBuilderFactory
@@ -166,4 +168,166 @@ suspend fun checkLibraryAccount(
     val ok = listing is LibraryListing.Success
     if (ok) save(email, typedPassword)
     return LibraryCheck(libraryMessage(listing), ok)
+}
+
+/** Fichier posé dans chaque dossier créé par l'appli : sans lui, rien n'est effaçable. */
+internal const val MARKER = ".aroli"
+
+// Caractères qu'Android remplace par « _ » dans un nom de fichier.
+private const val FORBIDDEN = "\"*/:<>?\\|"
+
+// Marge sous les 255 octets d'un nom, pour le « . » et le « .part » ajoutés.
+private const val MAX_NAME_BYTES = 240
+
+private fun extensionOf(name: String) = name.substringAfterLast('.', "").lowercase()
+
+/** Les fichiers à emprunter : audio et images, ou rien si le livre n'a pas d'audio. */
+fun bookFiles(entries: List<LibraryEntry>): List<LibraryEntry> {
+    val files = entries.filter { !it.isDirectory }
+    if (files.none { extensionOf(it.name) in SUPPORTED_AUDIO_EXTENSIONS }) return emptyList()
+    return files.filter { extensionOf(it.name) in SUPPORTED_AUDIO_EXTENSIONS + SUPPORTED_IMAGE_EXTENSIONS }
+}
+
+/** Le nom que portera le dossier du livre : déjà tel qu'Android l'accepte. */
+fun localName(book: String): String {
+    var name = book.map { if (it in FORBIDDEN) '_' else it }.joinToString("")
+    while (name.toByteArray().size > MAX_NAME_BYTES) name = name.dropLast(1)
+    return name.trimEnd { it.isHighSurrogate() }
+}
+
+private fun partName(book: String) = ".${localName(book)}.part"
+
+/** Un dossier à la racine de celui choisi par le parent ; [marked] : créé par l'appli. */
+data class BoxFolder(val id: String, val name: String, val marked: Boolean)
+
+/** Les écritures dans le dossier choisi. Les identifiants sont ceux des dossiers. */
+interface BookStorage {
+    fun folders(): List<BoxFolder>
+    fun createFolder(name: String): String
+    fun create(folderId: String, name: String): OutputStream
+    fun rename(folderId: String, name: String)
+    fun delete(folderId: String)
+}
+
+enum class BookState { TO_TAKE, DOWNLOADING, BORROWED, ON_BOX }
+
+fun bookState(book: String, folders: List<BoxFolder>, downloading: String?): BookState {
+    if (book == downloading) return BookState.DOWNLOADING
+    // Le stockage de la boîte ne distingue pas la casse.
+    val folder = folders.firstOrNull { it.name.equals(localName(book), ignoreCase = true) }
+    return when {
+        folder == null -> BookState.TO_TAKE
+        folder.marked -> BookState.BORROWED
+        else -> BookState.ON_BOX
+    }
+}
+
+/** Les restes de téléchargements interrompus. Un dossier sans marque n'est jamais visé. */
+fun partsToPurge(folders: List<BoxFolder>, downloading: String?): List<BoxFolder> {
+    val current = downloading?.let(::partName)
+    return folders.filter {
+        it.marked && it.name.startsWith(".") && it.name.endsWith(".part") &&
+            !it.name.equals(current, ignoreCase = true)
+    }
+}
+
+/** Le dossier que « Retirer » effacerait, ou null : sans la marque, rien n'est visé. */
+fun removableFolder(book: String, folders: List<BoxFolder>): BoxFolder? =
+    folders.firstOrNull { it.marked && it.name.equals(localName(book), ignoreCase = true) }
+
+/** Relit la boîte juste avant d'effacer : la marque a pu disparaître depuis l'affichage. */
+internal fun removeBook(storage: BookStorage, book: String) {
+    removableFolder(book, storage.folders())?.let { storage.delete(it.id) }
+}
+
+/** Les livres empruntés que [online] ne liste pas : sans Wi-Fi, ou retirés de Koofr. */
+fun borrowedOnly(online: List<String>, folders: List<BoxFolder>): List<String> {
+    val listed = online.map { localName(it).lowercase() }.toSet()
+    return folders.filter { it.marked && !it.name.startsWith(".") && it.name.lowercase() !in listed }.map { it.name }
+}
+
+/** Ce que la bibliothèque affiche à l'enfant quand Koofr ne répond pas. */
+fun shelfMessage(listing: LibraryListing): String =
+    if (listing == LibraryListing.NoNetwork) "Pas de Wi-Fi" else libraryMessage(listing)
+
+/** La taille du livre, vérifiée avant tout téléchargement. */
+internal fun checkedSize(files: List<LibraryEntry>, freeBytes: Long): Long {
+    var total = 0L
+    for (file in files) {
+        val size = file.size ?: throw IOException("taille inconnue")
+        if (size <= 0) throw IOException("taille refusée : $size")
+        total += size
+        if (total < 0) throw IOException("taille refusée")  // débordement
+    }
+    if (freeBytes - total < MIN_FREE_BYTES) throw NotEnoughSpaceException()
+    return total
+}
+
+/** Copie [input] et échoue si la taille reçue n'est pas celle annoncée. */
+private fun copyExactly(input: InputStream, output: OutputStream, announced: Long, onBytes: (Int) -> Unit) {
+    var received = 0L
+    val buffer = ByteArray(64 * 1024)
+    while (true) {
+        val read = input.read(buffer)
+        if (read < 0) break
+        if (received + read > announced) throw IOException("fichier plus gros qu'annoncé")
+        output.write(buffer, 0, read)
+        received += read
+        onBytes(read)
+    }
+    if (received != announced) throw IOException("fichier incomplet")
+}
+
+/**
+ * Écrit le livre dans un dossier masqué, renommé seulement quand tout est là.
+ * En cas d'échec ou d'annulation (levée par [onProgress]), le dossier est effacé.
+ */
+internal fun borrowBook(
+    storage: BookStorage,
+    book: String,
+    files: List<LibraryEntry>,
+    freeBytes: Long,
+    open: (String) -> InputStream,
+    onProgress: (Int) -> Unit,
+) {
+    val total = checkedSize(files, freeBytes)
+    val part = storage.createFolder(partName(book))
+    var done = false
+    try {
+        storage.create(part, MARKER).close()  // en premier : la purge reconnaît ses restes
+        var received = 0L
+        for (file in files) {
+            open(file.name).use { input ->
+                storage.create(part, file.name).use { output ->
+                    copyExactly(input, output, checkNotNull(file.size)) { bytes ->
+                        received += bytes
+                        onProgress((received * 100 / total).toInt())
+                    }
+                }
+            }
+        }
+        storage.rename(part, localName(book))
+        done = true
+    } finally {
+        if (!done) storage.delete(part)
+    }
+}
+
+/** L'adresse d'un livre (avec « / » final) ou de l'un de ses fichiers. */
+internal fun bookUrl(book: String, file: String = ""): HttpUrl =
+    LIBRARY_URL.newBuilder().addPathSegment(book).addPathSegment(file).build()
+
+// Pas de délai total : un livre prend plusieurs minutes. Le délai de lecture reste.
+private val downloadClient by lazy { libraryClient.newBuilder().callTimeout(0, TimeUnit.SECONDS).build() }
+
+/** Le contenu d'un fichier de la bibliothèque ; fermer le flux libère la connexion. */
+internal fun openLibraryFile(url: HttpUrl, credentials: LibraryCredentials): InputStream {
+    val request = libraryRequest(url, credentials).header("Accept-Encoding", "identity").build()
+    val response = downloadClient.newCall(request).execute()
+    val body = response.body
+    if (response.code != 200 || body == null) {
+        response.close()
+        throw IOException("réponse ${response.code}")
+    }
+    return body.byteStream()
 }

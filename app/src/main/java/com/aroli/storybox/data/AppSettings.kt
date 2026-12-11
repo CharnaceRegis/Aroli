@@ -9,9 +9,11 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.io.File
+import java.util.Objects
 
 /** Default parent PIN (changeable in Parent Settings, not meant as real security - just a kid-proof gate). */
 const val DEFAULT_PARENT_CODE = "000000"
@@ -250,6 +252,11 @@ class AppSettings(private val context: Context) {
     val libraryConfigured: Flow<Boolean> = context.dataStore.data.map {
         !it[Keys.KOOFR_EMAIL].isNullOrEmpty() && !it[Keys.KOOFR_PASSWORD].isNullOrEmpty()
     }
+
+    /** Change avec le dossier ou le compte : un téléchargement en cours n'est alors plus le bon. */
+    val libraryTarget: Flow<Int> = context.dataStore.data.map {
+        Objects.hash(it[Keys.FOLDER_URI], it[Keys.KOOFR_EMAIL], it[Keys.KOOFR_PASSWORD])
+    }.distinctUntilChanged()
 
     suspend fun libraryCredentials(): LibraryCredentials? {
         val prefs = context.dataStore.data.first()

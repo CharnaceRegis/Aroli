@@ -77,6 +77,7 @@ fun StoryBoxScreen(
     currentTime: String = "",
     filter: ContentFilter? = null,
     onFilterChange: (ContentFilter?) -> Unit = {},
+    onOpenLibrary: (() -> Unit)? = null,
 ) {
     // À la racine seulement : dans un livre ou une émission, il n'y a rien à départager.
     val activeFilter = filter.takeIf { !canNavigateBack && canFilter(stories) }
@@ -107,6 +108,7 @@ fun StoryBoxScreen(
                 onBrowse = onBrowse,
                 canNavigateBack = canNavigateBack,
                 onGoBack = onGoBack,
+                onOpenLibrary = onOpenLibrary,
             )
         }
 

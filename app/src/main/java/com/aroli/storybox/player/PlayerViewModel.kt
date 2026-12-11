@@ -6,7 +6,9 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.media.AudioManager
+import android.net.Uri
 import android.os.SystemClock
+import android.provider.DocumentsContract
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.annotation.OptIn
@@ -522,6 +524,19 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             _uiState.update { it.copy(unavailableMessage = "Indisponible hors ligne") }
             false
         }
+    }
+
+    /** Livre retiré de la boîte : le son s'arrête et le lecteur oublie ses fichiers. */
+    fun forgetBook(folderId: String) {
+        val book = playingBook ?: return
+        if (DocumentsContract.getDocumentId(Uri.parse(book)) != folderId) return
+        // La position se lit avant le premier point de suspension : le temps du chapitre reste.
+        viewModelScope.launch { rememberPosition() }
+        player.stop()  // avant de vider : une liste vidée en lecture passerait pour un livre fini
+        player.clearMediaItems()
+        playingBook = null
+        preparedIndex = null
+        _uiState.update { it.copy(loadedId = null) }
     }
 
     override fun onCleared() {
