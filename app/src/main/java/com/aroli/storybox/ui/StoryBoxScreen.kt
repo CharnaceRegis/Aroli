@@ -78,6 +78,7 @@ fun StoryBoxScreen(
     filter: ContentFilter? = null,
     onFilterChange: (ContentFilter?) -> Unit = {},
     onOpenLibrary: (() -> Unit)? = null,
+    onOpenInfo: () -> Unit = {},
 ) {
     // À la racine seulement : dans un livre ou une émission, il n'y a rien à départager.
     val activeFilter = filter.takeIf { !canNavigateBack && canFilter(stories) }
@@ -158,6 +159,14 @@ fun StoryBoxScreen(
                     color = Color.Gray,
                 )
             }
+            Image(
+                painter = painterResource(id = R.drawable.aroli_info),
+                contentDescription = "Revoir la présentation",
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .clickable(onClick = onOpenInfo),
+            )
             Image(
                 painter = painterResource(id = R.drawable.aroli_reglages),
                 contentDescription = "Menu parent",

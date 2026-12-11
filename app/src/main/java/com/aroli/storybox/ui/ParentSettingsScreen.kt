@@ -72,6 +72,8 @@ fun ParentSettingsScreen(
     onListeningHoursChange: (ListeningHours) -> Unit,
     showTimeDisplay: Boolean,
     onShowTimeDisplayChange: (Boolean) -> Unit,
+    showPresentation: Boolean,
+    onShowPresentationChange: (Boolean) -> Unit,
     maxVolumePercent: Int,
     onMaxVolumePercentChange: (Int) -> Unit,
     onManageStories: () -> Unit,
@@ -290,6 +292,7 @@ fun ParentSettingsScreen(
             listOf(
                 Triple("Afficher le niveau de batterie", showBatteryPercentage, onShowBatteryPercentageChange),
                 Triple("Afficher l'heure", showTimeDisplay, onShowTimeDisplayChange),
+                Triple("Montrer la présentation au prochain lancement", showPresentation, onShowPresentationChange),
             ).forEach { (label, checked, onChange) ->
                 Row(
                     modifier = Modifier

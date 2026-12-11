@@ -20,6 +20,7 @@ fun KidScreen(
     onOpenParentMenu: () -> Unit,
     onFilterChange: (ContentFilter?) -> Unit,
     onOpenLibrary: (() -> Unit)?,
+    onOpenInfo: () -> Unit,
 ) {
     // La pastille ne reflète que l'élément affiché, pas un son resté d'un autre dossier.
     val isShownItemLoaded = uiState.loadedId == uiState.stories.getOrNull(uiState.currentIndex)?.id
@@ -56,6 +57,10 @@ fun KidScreen(
         onOpenParentMenu = {
             onInteraction()
             onOpenParentMenu()
+        },
+        onOpenInfo = {
+            onInteraction()
+            onOpenInfo()
         },
         onOpenLibrary = onOpenLibrary?.let { open ->
             {

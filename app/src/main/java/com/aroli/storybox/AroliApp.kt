@@ -25,6 +25,8 @@ import com.aroli.storybox.data.ContentMode
 import com.aroli.storybox.data.PODCAST_SOURCES
 import com.aroli.storybox.data.podcastName
 import com.aroli.storybox.data.podcastSources
+import com.aroli.storybox.data.presentationItems
+import com.aroli.storybox.data.presentationVisible
 import com.aroli.storybox.data.refreshPodcastFeeds
 import com.aroli.storybox.data.removableFolder
 import com.aroli.storybox.player.PlayerViewModel
@@ -32,6 +34,7 @@ import com.aroli.storybox.ui.LibraryScreen
 import com.aroli.storybox.ui.LoadingScreen
 import com.aroli.storybox.ui.NightModeScreen
 import com.aroli.storybox.ui.ParentCodeDialog
+import com.aroli.storybox.ui.PresentationScreen
 import com.aroli.storybox.ui.SleepModeScreen
 import com.aroli.storybox.ui.TimeWarningBanner
 import com.aroli.storybox.util.VersionInfo
@@ -69,6 +72,7 @@ fun AroliApp(
     var showCodeDialog by remember { mutableStateOf(false) }
     var showManageStories by remember { mutableStateOf(false) }
     var showLibrary by remember { mutableStateOf(false) }
+    var showInfo by remember { mutableStateOf(false) }
     var forceReloadKey by remember { mutableStateOf(0) }
     var newFeedPending by remember { mutableStateOf(false) }
     var showSleepMode by remember { mutableStateOf(false) }
@@ -76,6 +80,9 @@ fun AroliApp(
     var sleepCheckTimer by remember { mutableStateOf(0L) }  // Track sleep check cycles
     var currentTime by remember { mutableStateOf("") }  // Current time display string
     var parentPodcasts by remember { mutableStateOf(PODCAST_SOURCES) }
+
+    // Le bouton « Bibliothèque » n'est sur l'accueil qu'avec un compte et un dossier local.
+    val libraryAvailable = settings.libraryConfigured && settings.mode == ContentMode.LOCAL && settings.folderUri != null
 
     fun onInteraction() {
         lastInteractionTime = System.currentTimeMillis()
@@ -103,6 +110,10 @@ fun AroliApp(
         delay(INTRO_MILLIS)
         introDone = true
     }
+
+    // Décidée au lancement : la valeur enregistrée au démarrage, pas celle que le parent coche en séance.
+    // Elle ne tombe à faux qu'au « C'est parti » : une appli tuée en route remontre la présentation.
+    var presentationPending by rememberSaveable { mutableStateOf(initialSettings.showPresentation) }
 
     // Update check timer on state changes (triggers recomposition of sleep effect)
     LaunchedEffect(showSettings, showCodeDialog) {
@@ -144,9 +155,12 @@ fun AroliApp(
         if (library.boxChanges > 0) newFeedPending = true
     }
 
-    // La nuit ou le quota ferment la bibliothèque : on ne la retrouve pas au réveil.
+    // La nuit ou le quota ferment la bibliothèque et la relecture : on ne les retrouve pas au réveil.
     LaunchedEffect(blocked) {
-        if (blocked == true) showLibrary = false
+        if (blocked == true) {
+            showLibrary = false
+            showInfo = false
+        }
     }
 
     // Noms des podcasts à cocher dans le menu parent.
@@ -246,6 +260,25 @@ fun AroliApp(
                     onInteraction()
                 },
             )
+        } else if (showInfo && blocked == false) {
+            // Relecture voulue par l'enfant : la liste se rejoue, rien n'est écrit dans les réglages.
+            PresentationScreen(
+                items = presentationItems(hasLibrary = libraryAvailable),
+                replay = true,
+                onDone = {
+                    showInfo = false
+                    onInteraction()
+                },
+            )
+        } else if (presentationVisible(presentationPending, opening, blocked)) {
+            PresentationScreen(
+                items = presentationItems(hasLibrary = libraryAvailable),
+                onDone = {
+                    presentationPending = false
+                    onInteraction()
+                    activity.lifecycleScope.launch { appSettings.setShowPresentation(false) }
+                },
+            )
         } else if (!uiState.isLoading && blocked == false) {
             // Composé sous l'ouverture dès que la liste est là : les couvertures se chargent
             // et le fondu ne démarre pas sur un écran encore à dessiner.
@@ -259,11 +292,12 @@ fun AroliApp(
                 player = playerViewModel,
                 onInteraction = ::onInteraction,
                 onOpenParentMenu = { showCodeDialog = true },
+                onOpenInfo = { showInfo = true },
                 onFilterChange = { filter -> activity.lifecycleScope.launch { appSettings.setContentFilter(filter) } },
                 onOpenLibrary = {
                     libraryViewModel.open()
                     showLibrary = true
-                }.takeIf { settings.libraryConfigured && settings.mode == ContentMode.LOCAL && settings.folderUri != null },
+                }.takeIf { libraryAvailable },
             )
         }
 
