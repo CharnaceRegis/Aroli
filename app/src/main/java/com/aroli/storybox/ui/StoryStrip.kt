@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -175,6 +176,9 @@ internal fun StoryStrip(
                 contentDescription = "Retour",
                 modifier = Modifier.fillMaxWidth().height(72.dp).clickable(onClick = onGoBack),
             )
+        } else {
+            // Place de la flèche réservée : les vignettes restent à la même hauteur d'un niveau à l'autre.
+            Spacer(Modifier.height(72.dp))
         }
     }
 }
