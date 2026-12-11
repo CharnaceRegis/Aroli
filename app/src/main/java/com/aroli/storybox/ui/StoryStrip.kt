@@ -34,6 +34,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -43,6 +45,9 @@ import coil.compose.AsyncImage
 import com.aroli.storybox.R
 import com.aroli.storybox.data.ContentFilter
 import com.aroli.storybox.data.StoryItem
+
+private val CardWidth = 140.dp
+private val SidePadding = 24.dp
 
 /** Tous les niveaux : on fait glisser avec le doigt, on touche une carte pour ouvrir ou écouter. */
 @Composable
@@ -63,7 +68,11 @@ internal fun StoryStrip(
     canNavigateBack: Boolean,
     onGoBack: () -> Unit,
 ) {
-    val listState = rememberLazyListState(initialFirstVisibleItemIndex = currentIndex.coerceAtLeast(0))
+    // Décalage qui amène la carte choisie au milieu ; en début et fin de liste, la bande bute d'elle-même.
+    val centering = with(LocalDensity.current) {
+        -((LocalConfiguration.current.screenWidthDp.dp - CardWidth) / 2 - SidePadding).roundToPx()
+    }
+    val listState = rememberLazyListState(currentIndex.coerceAtLeast(0), centering)
     LaunchedEffect(listState.isScrollInProgress) { onBrowse() }
     // Au changement de filtre, retour au début : sinon la liste reste accrochée à la vignette
     // qu'on regardait et celles qui reviennent se rangent hors de l'écran, à gauche.
@@ -76,7 +85,7 @@ internal fun StoryStrip(
     LaunchedEffect(currentIndex) {
         // -1 : le filtre cache l'élément en cours.
         if (currentIndex >= 0 && listState.layoutInfo.visibleItemsInfo.isNotEmpty() && listState.layoutInfo.visibleItemsInfo.none { it.index == currentIndex }) {
-            listState.animateScrollToItem(currentIndex)
+            listState.animateScrollToItem(currentIndex, centering)
         }
     }
 
@@ -85,7 +94,7 @@ internal fun StoryStrip(
             LazyRow(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = 24.dp),
+                contentPadding = PaddingValues(horizontal = SidePadding),
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -93,7 +102,7 @@ internal fun StoryStrip(
                     val current = index == currentIndex
                     Card(
                         border = if (current) BorderStroke(3.dp, MaterialTheme.colorScheme.primary) else null,
-                        modifier = Modifier.animateItem().width(140.dp).heightIn(max = 200.dp).fillMaxHeight().clickable { if (story.isFolder) onOpenFolder(story) else onSelect(index) },
+                        modifier = Modifier.animateItem().width(CardWidth).heightIn(max = 200.dp).fillMaxHeight().clickable { if (story.isFolder) onOpenFolder(story) else onSelect(index) },
                     ) {
                         // La pochette prend la hauteur que laissent le titre et la durée.
                         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
