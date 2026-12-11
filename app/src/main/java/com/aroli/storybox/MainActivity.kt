@@ -75,10 +75,6 @@ class MainActivity : ComponentActivity() {
 
     private val playerViewModel: PlayerViewModel by viewModels()
     private lateinit var appSettings: AppSettings
-    private lateinit var initialRepository: StoryRepository
-    private var initialLastIndex: Int = 0
-    private var initialMaxVolumePercent: Int = 100
-    private var initialSelectedStoryIds: Set<String>? = null
 
     private val pickFolderLauncher = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) {
@@ -125,7 +121,6 @@ class MainActivity : ComponentActivity() {
         var initialContentUrl = DEFAULT_CONTENT_URL
         var initialUserAge: Int? = null
         var initialStoryLanguage = "fr"
-        var lastIndexOnStartup = 0
         var initialMaxVolumePercent = 100
         var initialSelectedStoryIds: Set<String>? = null
         var initialPodcastsEnabled = false
@@ -136,21 +131,11 @@ class MainActivity : ComponentActivity() {
             initialContentUrl = appSettings.contentUrl.first()
             initialUserAge = appSettings.userAge.first()
             initialStoryLanguage = appSettings.storyLanguage.first()
-            lastIndexOnStartup = appSettings.lastIndex.first()
             initialMaxVolumePercent = appSettings.maxVolumePercent.first()
             initialSelectedStoryIds = appSettings.selectedStoryIds.first()
             initialPodcastsEnabled = appSettings.podcastsEnabled.first()
             initialHiddenPodcasts = appSettings.hiddenPodcasts.first()
         }
-        
-        // Pre-load the repository with initial settings before setContent
-        initialRepository = buildRepository(
-            initialMode, initialFolderUri, initialContentUrl, initialSelectedStoryIds,
-            initialUserAge, initialStoryLanguage, initialPodcastsEnabled, initialHiddenPodcasts,
-        )
-        this.initialLastIndex = lastIndexOnStartup
-        this.initialMaxVolumePercent = initialMaxVolumePercent
-        this.initialSelectedStoryIds = initialSelectedStoryIds
 
         // Kid-facing kiosk screen: ignore system back gesture (Phase 5 adds screen pinning on top of this).
         onBackPressedDispatcher.addCallback(this) { /* no-op */ }
@@ -191,11 +176,6 @@ class MainActivity : ComponentActivity() {
                     var sleepCheckTimer by remember { mutableStateOf(0L) }  // Track sleep check cycles
                     var currentTime by remember { mutableStateOf("") }  // Current time display string
 
-                    // Load initial repository on first composition to display stories (shows LoadingScreen while loading)
-                    LaunchedEffect(Unit) {
-                        playerViewModel.load(initialRepository, initialLastIndex)
-                    }
-
                     // Apply the parental volume cap whenever it changes.
                     LaunchedEffect(maxVolumePercent) {
                         playerViewModel.setMaxVolumePercent(maxVolumePercent)
@@ -227,8 +207,10 @@ class MainActivity : ComponentActivity() {
                         sleepCheckTimer = System.currentTimeMillis()
                     }
 
-                    // (Re)loads the active repository whenever mode/folder/filters change, restoring the last bookmark.
-                    LaunchedEffect(mode, folderUri, contentUrl, storyLanguage, selectedStoryIds, podcastsEnabled, hiddenPodcasts, forceReloadKey) {
+                    // Seul chargement de la liste : au démarrage, quand un réglage change et à la fermeture
+                    // du menu parent (le dossier ou podcasts.txt ont pu changer). Rien tant que le menu est ouvert.
+                    LaunchedEffect(mode, folderUri, contentUrl, userAge, storyLanguage, selectedStoryIds, podcastsEnabled, hiddenPodcasts, forceReloadKey, showSettings) {
+                        if (showSettings) return@LaunchedEffect
                         val repository = buildRepository(
                             mode, folderUri, contentUrl, selectedStoryIds, userAge, storyLanguage, podcastsEnabled, hiddenPodcasts,
                         )
@@ -252,16 +234,6 @@ class MainActivity : ComponentActivity() {
                                 podcastSources(applicationContext, folderUri)
                                     .map { it.copy(name = podcastName(podcastDirectory, it)) }
                             }
-                        }
-                    }
-
-                    // When closing Parent Settings, force reload to apply any filter changes that occurred while it was open.
-                    LaunchedEffect(showSettings) {
-                        if (!showSettings) {
-                            val repository = buildRepository(
-                                mode, folderUri, contentUrl, selectedStoryIds, userAge, storyLanguage, podcastsEnabled, hiddenPodcasts,
-                            )
-                            playerViewModel.load(repository, appSettings.lastIndex.first())
                         }
                     }
 
