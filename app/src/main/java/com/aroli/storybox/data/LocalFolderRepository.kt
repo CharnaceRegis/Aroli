@@ -1,16 +1,21 @@
 package com.aroli.storybox.data
 
 import android.content.Context
+import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.provider.DocumentsContract
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.util.concurrent.ConcurrentHashMap
 
 private val SUPPORTED_AUDIO_EXTENSIONS = setOf("mp3", "ogg", "m4a", "m4b", "wav")
 private val SUPPORTED_IMAGE_EXTENSIONS = setOf("jpg", "jpeg", "png")
 
 /** One row of the batched SAF children query - avoids per-file ContentResolver round-trips. */
 private data class DocEntry(val documentId: String, val name: String, val isDirectory: Boolean)
+
+// Gardées tant que l'appli tourne : rouvrir un livre affiche ses durées tout de suite.
+private val durations = ConcurrentHashMap<String, Long>()
 
 /**
  * Lists audio files from a single SAF folder tree picked once by the parent.
@@ -60,6 +65,7 @@ class LocalFolderRepository(
                     audioUri = uriFor(entry.documentId).toString(),
                     imageUri = (sibling ?: bookCover)?.let { uriFor(it.documentId).toString() },
                     isFolder = false,
+                    durationSeconds = durations[uriFor(entry.documentId).toString()],
                 )
             )
         }
@@ -137,4 +143,44 @@ class LocalFolderRepository(
     override fun canNavigateBack(): Boolean = navigationHistory.isNotEmpty()
 
     override suspend fun resolvePlayableUri(item: StoryItem): String = item.audioUri
+
+    // Ouvre le fichier : trop lent pour list(), l'appelant le demande après l'affichage.
+    override suspend fun duration(item: StoryItem): Long? = withContext(Dispatchers.IO) { fileDuration(item.audioUri) }
+
+    override suspend fun trackDurations(folder: StoryItem): Map<String, Long> {
+        val ids = trackIds(folder)
+        return withContext(Dispatchers.IO) { ids.mapNotNull { id -> fileDuration(id)?.let { id to it } }.toMap() }
+    }
+
+    override suspend fun trackIds(folder: StoryItem): List<String> = withContext(Dispatchers.IO) {
+        try {
+            tracks(DocumentsContract.getDocumentId(Uri.parse(folder.id)))
+        } catch (e: RuntimeException) {
+            emptyList()  // autorisation perdue : rien à remettre à zéro
+        }
+    }
+
+    /** Pistes d'un dossier, sous-dossiers compris, sous le même identifiant que dans list(). */
+    private fun tracks(documentId: String): List<String> = children(documentId).flatMap { entry ->
+        when {
+            entry.isDirectory -> tracks(entry.documentId)
+            entry.name.substringAfterLast('.', "").lowercase() in SUPPORTED_AUDIO_EXTENSIONS ->
+                listOf(DocumentsContract.buildDocumentUriUsingTree(currentFolderUri, entry.documentId).toString())
+            else -> emptyList()
+        }
+    }
+
+    private fun fileDuration(uri: String): Long? = durations[uri] ?: readDuration(uri)?.also { durations[uri] = it }
+
+    private fun readDuration(uri: String): Long? {
+        val retriever = MediaMetadataRetriever()
+        return try {
+            retriever.setDataSource(context, Uri.parse(uri))
+            retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()?.div(1000)
+        } catch (e: RuntimeException) {
+            null  // fichier illisible : la piste reste sans durée
+        } finally {
+            retriever.release()
+        }
+    }
 }

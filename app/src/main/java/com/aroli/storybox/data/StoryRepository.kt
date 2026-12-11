@@ -12,7 +12,9 @@ data class StoryItem(
     val ageMin: Int? = null,
     val ageMax: Int? = null,
     val isFolder: Boolean = false,  // True if this is a folder containing stories/subfolders
-    val durationSeconds: Long? = null,  // Connue pour les épisodes de podcast seulement
+    val durationSeconds: Long? = null,  // Épisodes de podcast, chapitres et total des livres
+    val trackDurations: Map<String, Long>? = null,  // Livre : durée de chaque piste, pour le temps écouté
+    val episodeIds: List<String>? = null,  // Podcast : ses épisodes, pour le nombre écouté
     val isDownloaded: Boolean? = null,  // null : l'élément ne se télécharge pas
     val folder: String? = null,  // Web mode virtual folder path (e.g. "Classiques/Animaux"), null = root level
 )

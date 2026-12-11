@@ -6,6 +6,16 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ListeningQuotaTest {
+    @Test
+    fun bookTimeCountsReadChaptersWholeAndOthersUpToTheirPosition() {
+        val book = mapOf("a" to 600L, "b" to 300L, "c" to 100L)
+        assertEquals(0L, listenedSeconds(book, emptyMap(), emptySet()))
+        assertEquals(618L, listenedSeconds(book, mapOf("b" to 18_900L), setOf("a")))
+        // Tout lu, même réécouté en partie : le total, ni plus ni moins.
+        assertEquals(1000L, listenedSeconds(book, mapOf("a" to 60_000L), setOf("a", "b", "c", "autre")))
+        assertEquals(100L, listenedSeconds(book, mapOf("c" to 999_000L), emptySet()))
+    }
+
 
     @Test
     fun `le temps d'un autre jour ne compte pas`() {
@@ -15,11 +25,14 @@ class ListeningQuotaTest {
     }
 
     @Test
-    fun `le debut et la fin d'une histoire repartent de zero`() {
-        assertEquals(0L, positionToKeep(9_000L, 600_000L))
+    fun `une piste commencee garde son temps, seule la toute fin repart de zero`() {
+        assertEquals(1_000L, positionToKeep(1_000L, 600_000L))
         assertEquals(60_000L, positionToKeep(60_000L, 600_000L))
         assertEquals(0L, positionToKeep(590_000L, 600_000L))
         assertEquals(60_000L, positionToKeep(60_000L, -1L))
+        // La toute fin vaut « lu » : le temps n'est pas perdu.
+        assertEquals(true, nearEnd(590_000L, 600_000L))
+        assertEquals(false, nearEnd(60_000L, 600_000L))
     }
 
     @Test

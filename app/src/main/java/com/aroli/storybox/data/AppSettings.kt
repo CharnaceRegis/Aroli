@@ -118,6 +118,12 @@ class AppSettings(private val context: Context) {
         context.dataStore.edit { it[Keys.DAILY_LIMIT_MINUTES] = minutes }
     }
 
+    /** Positions de toutes les pistes commencées, pour les afficher sur leurs cartes. */
+    val positions: Flow<Map<String, Long>> = context.dataStore.data.map { prefs ->
+        prefs.asMap().entries.filter { it.key.name.startsWith("position_") }
+            .associate { it.key.name.removePrefix("position_") to it.value as Long }
+    }
+
     // ponytail: une clé par histoire commencée, jamais purgée pour les épisodes disparus.
     suspend fun position(storyId: String): Long =
         context.dataStore.data.first()[longPreferencesKey("position_$storyId")] ?: 0L
@@ -126,6 +132,19 @@ class AppSettings(private val context: Context) {
         context.dataStore.edit {
             val key = longPreferencesKey("position_$storyId")
             if (ms > 0) it[key] = ms else it.remove(key)
+        }
+    }
+
+    suspend fun unmarkRead(ids: Collection<String>) {
+        context.dataStore.edit { it[Keys.READ_CHAPTERS] = it[Keys.READ_CHAPTERS].orEmpty() - ids.toSet() }
+    }
+
+    /** Reprendre un livre ou un podcast du début : positions, marque-page et coches « lu ». */
+    suspend fun resetProgress(folderId: String, trackIds: List<String>) {
+        context.dataStore.edit { prefs ->
+            trackIds.forEach { prefs.remove(longPreferencesKey("position_$it")) }
+            prefs.remove(stringPreferencesKey("bookmark_$folderId"))
+            prefs[Keys.READ_CHAPTERS] = prefs[Keys.READ_CHAPTERS].orEmpty() - trackIds.toSet() - folderId
         }
     }
 

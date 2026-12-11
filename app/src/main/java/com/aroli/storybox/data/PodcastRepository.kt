@@ -150,7 +150,9 @@ suspend fun refreshPodcastFeeds(
 /** Les deux boutons de l'écran enfant. Aucun choisi (null) : tout s'affiche. */
 enum class ContentFilter { BOOKS, PODCASTS }
 
-val StoryItem.isPodcast: Boolean get() = id.startsWith(FOLDER_PREFIX)
+val String.isPodcastId: Boolean get() = startsWith(FOLDER_PREFIX)
+
+val StoryItem.isPodcast: Boolean get() = id.isPodcastId
 
 /** Les sortes d'éléments présentes : livres, podcasts, ou les deux. */
 fun kindsOf(stories: List<StoryItem>): Set<ContentFilter> =
@@ -198,6 +200,7 @@ class PodcastRepository(
             audioUri = "",
             imageUri = it.imageUrl,
             isFolder = true,
+            episodeIds = it.episodes.map { episode -> "$FOLDER_PREFIX${source.id}:${episode.guid}" },
         )
     }
 
@@ -254,4 +257,16 @@ class PodcastRepository(
     }
 
     override fun canNavigateBack(): Boolean = openSource != null || navigation?.canNavigateBack() == true
+
+    override suspend fun trackIds(folder: StoryItem): List<String> = withContext(Dispatchers.IO) {
+        val source = sources.firstOrNull { FOLDER_PREFIX + it.id == folder.id }
+        if (source != null) episodes(source).map { it.id } else navigation?.trackIds(folder).orEmpty()
+    }
+
+    // Un podcast n'a pas de temps total sur sa fiche.
+    override suspend fun trackDurations(folder: StoryItem): Map<String, Long> =
+        if (openSource == null && !folder.isPodcast) navigation?.trackDurations(folder).orEmpty() else emptyMap()
+
+    // Les épisodes tiennent leur durée du flux : seuls les chapitres d'un livre se lisent sur place.
+    override suspend fun duration(item: StoryItem): Long? = if (openSource == null) navigation?.duration(item) else null
 }

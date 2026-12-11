@@ -54,6 +54,7 @@ fun AroliApp(
     val uiState by playerViewModel.uiState.collectAsStateWithLifecycle()
     val blocked by playerViewModel.blocked.collectAsStateWithLifecycle()
     val readChapters by appSettings.readChapters.collectAsStateWithLifecycle(emptySet())
+    val positions by appSettings.positions.collectAsStateWithLifecycle(emptyMap())
     val listenedMs by playerViewModel.listenedMs.collectAsStateWithLifecycle()
     val remaining by playerViewModel.remaining.collectAsStateWithLifecycle()
 
@@ -205,6 +206,7 @@ fun AroliApp(
                 uiState = uiState,
                 settings = settings,
                 readIds = readChapters,
+                savedPositions = positions,
                 revealed = revealed,
                 currentTime = currentTime,
                 player = playerViewModel,
