@@ -26,6 +26,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -36,12 +40,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.aroli.storybox.R
+import com.aroli.storybox.data.ContentFilter
 import com.aroli.storybox.data.StoryItem
 
 /** Tous les niveaux : on fait glisser avec le doigt, on touche une carte pour ouvrir ou écouter. */
 @Composable
 internal fun StoryStrip(
     stories: List<StoryItem>,
+    filter: ContentFilter?,
     currentIndex: Int,
     readIds: Set<String>,
     isPlaying: Boolean,
@@ -58,6 +64,13 @@ internal fun StoryStrip(
 ) {
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = currentIndex.coerceAtLeast(0))
     LaunchedEffect(listState.isScrollInProgress) { onBrowse() }
+    // Au changement de filtre, retour au début : sinon la liste reste accrochée à la vignette
+    // qu'on regardait et celles qui reviennent se rangent hors de l'écran, à gauche.
+    var shownFilter by remember { mutableStateOf(filter) }
+    if (shownFilter != filter) {
+        shownFilter = filter
+        listState.requestScrollToItem(0)
+    }
     // Le chapitre suivant démarre seul : la bande le suit s'il sort de l'écran.
     LaunchedEffect(currentIndex) {
         // -1 : le filtre cache l'élément en cours.
@@ -79,7 +92,7 @@ internal fun StoryStrip(
                     val current = index == currentIndex
                     Card(
                         border = if (current) BorderStroke(3.dp, MaterialTheme.colorScheme.primary) else null,
-                        modifier = Modifier.width(140.dp).heightIn(max = 200.dp).fillMaxHeight().clickable { if (story.isFolder) onOpenFolder(story) else onSelect(index) },
+                        modifier = Modifier.animateItem().width(140.dp).heightIn(max = 200.dp).fillMaxHeight().clickable { if (story.isFolder) onOpenFolder(story) else onSelect(index) },
                     ) {
                         // La pochette prend la hauteur que laissent le titre et la durée.
                         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {

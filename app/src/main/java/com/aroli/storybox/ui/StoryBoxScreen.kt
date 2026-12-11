@@ -77,9 +77,11 @@ fun StoryBoxScreen(
     val shown = visible.map { it.value }
     Box(modifier = Modifier.fillMaxSize()) {
         // Chaque niveau a sa propre position de défilement.
-        key(shown.firstOrNull()?.id) {
+        // Clé sur la liste non filtrée : un filtre ne doit pas recréer la bande, sinon rien ne s'anime.
+        key(stories.firstOrNull()?.id) {
             StoryStrip(
                 stories = shown,
+                filter = filter.takeIf { showFilter },
                 currentIndex = visible.indexOfFirst { it.index == currentIndex },
                 readIds = readIds,
                 isPlaying = isPlaying,
