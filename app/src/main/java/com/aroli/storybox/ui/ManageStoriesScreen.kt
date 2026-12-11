@@ -269,13 +269,14 @@ fun ManageStoriesScreen(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Button(
-                onClick = { selectedIds = filteredCatalog.map { it.id }.toSet() },
+                // Les deux boutons n'agissent que sur la liste affichée : le reste de la sélection est gardé.
+                onClick = { selectedIds = selectedIds + filteredCatalog.map { it.id } },
                 modifier = Modifier.weight(1f),
             ) {
                 Text("Tout cocher")
             }
             Button(
-                onClick = { selectedIds = emptySet() },
+                onClick = { selectedIds = selectedIds - filteredCatalog.map { it.id }.toSet() },
                 modifier = Modifier.weight(1f),
             ) {
                 Text("Tout décocher")

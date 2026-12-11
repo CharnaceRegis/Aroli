@@ -247,7 +247,8 @@ fun ParentSettingsScreen(
             value = sleepTimeoutText,
             onValueChange = { text ->
                 sleepTimeoutText = text.filter(Char::isDigit).take(3)
-                onSleepTimeoutChange(sleepTimeoutText.toIntOrNull() ?: 10)
+                // Champ vide : on n'enregistre rien, sinon la valeur par défaut revient pendant la saisie.
+                sleepTimeoutText.toIntOrNull()?.let(onSleepTimeoutChange)
             },
             label = { Text("Mise en veille après (minutes)") },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),

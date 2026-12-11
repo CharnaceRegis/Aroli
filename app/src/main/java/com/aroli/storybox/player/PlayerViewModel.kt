@@ -79,6 +79,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     private var folderNavigableRepository: FolderNavigableRepository? = null  // For folder navigation (local SAF or web virtual folders)
 
     private var downloadJob: Job? = null
+    private var openingJob: Job? = null
 
     /** Dossiers ouverts : position quittée dans le parent (pour la retrouver au retour) et identifiant. */
     private val parents = ArrayDeque<Parent>()
@@ -359,8 +360,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             player.pause()
         } else if (preparedIndex != index) {
             viewModelScope.launch {
-                preparePlayback(index)
-                player.playWhenReady = true
+                // En cas d'échec, le lecteur porte encore l'histoire précédente : ne pas la relancer.
+                if (preparePlayback(index)) player.playWhenReady = true
             }
         } else if (player.isPlaying) {
             player.pause()
@@ -384,8 +385,9 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
 
     /** Enter a folder. Called when tapping a folder item. */
     fun openFolder(folder: StoryItem) {
-        if (!folder.isFolder || folderNavigableRepository == null) return
-        viewModelScope.launch {
+        // Un double appui empilerait deux fois le même parent : il faudrait deux retours.
+        if (!folder.isFolder || folderNavigableRepository == null || openingJob?.isActive == true) return
+        openingJob = viewModelScope.launch {
             // La carte touchée reste sélectionnée au retour.
             val opened = _uiState.value.stories.indexOfFirst { it.id == folder.id }.coerceAtLeast(0)
             _uiState.update { it.copy(currentIndex = opened) }
@@ -422,19 +424,20 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         // This avoids slow player.prepare() blocking the UI when entering a folder with many files
     }
 
-    private suspend fun preparePlayback(index: Int) {
-        val repo = repository ?: return
+    /** Vrai seulement si le lecteur est prêt sur l'élément demandé. */
+    private suspend fun preparePlayback(index: Int): Boolean {
+        val repo = repository ?: return false
         val stories = _uiState.value.stories
-        val item = stories.getOrNull(index) ?: return
+        val item = stories.getOrNull(index) ?: return false
         // Un fichier local dans un dossier est un chapitre : le livre entier forme la liste de lecture.
         val book = parents.lastOrNull()?.folderId?.takeIf { item.audioUri.startsWith("content:") }
         // Skip playback if this is a folder
-        if (item.isFolder) return
-        try {
+        if (item.isFolder) return false
+        return try {
             val uri = repo.resolvePlayableUri(item)
             rememberPosition()  // de l'histoire qu'on quitte
             val startAt = settings.position(item.id)
-            if (_uiState.value.currentIndex != index) return  // on est déjà passé à une autre
+            if (_uiState.value.currentIndex != index) return false  // on est déjà passé à une autre
             _uiState.update { it.copy(unavailableMessage = null, loadedId = item.id) }
             val tracks = if (book == null) listOf(item to uri) else stories.filter { !it.isFolder }.map { it to it.audioUri }
             playingBook = book
@@ -448,10 +451,12 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             // Wait for a tap on the cover image (onTogglePlayPause) instead of auto-playing.
             player.playWhenReady = false
             preparedIndex = index
+            true
         } catch (e: Exception) {
             // Offline and not cached yet (GitHubContentRepository) - friendly fallback state.
             preparedIndex = null
             _uiState.update { it.copy(unavailableMessage = "Indisponible hors ligne") }
+            false
         }
     }
 
