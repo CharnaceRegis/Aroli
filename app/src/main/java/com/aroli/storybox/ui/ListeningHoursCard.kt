@@ -117,12 +117,21 @@ private fun DayDialog(
                         }
                     }
                 }
-                if (slots.size < 2) {
-                    TextButton(onClick = {
-                        slots = slots + (if (slots.isEmpty()) Slot(7 * 60, 20 * 60) else Slot(17 * 60, 20 * 60))
-                    }) { Text(if (slots.isEmpty()) "+ Plage" else "+ Deuxième plage") }
-                } else {
-                    TextButton(onClick = { slots = slots.take(1) }) { Text("Retirer la deuxième plage") }
+                if (slots.isEmpty()) {
+                    Text("Pas d'écoute : Aroli reste fermé ce jour-là.", style = MaterialTheme.typography.bodyMedium)
+                }
+                // Côte à côte : en paysage, la boîte de dialogue manque de hauteur.
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (slots.isNotEmpty()) {
+                        TextButton(onClick = { slots = slots.dropLast(1) }) {
+                            Text(if (slots.size == 2) "Retirer la deuxième plage" else "Retirer la plage")
+                        }
+                    }
+                    if (slots.size < 2) {
+                        TextButton(onClick = {
+                            slots = slots + (if (slots.isEmpty()) Slot(7 * 60, 20 * 60) else Slot(17 * 60, 20 * 60))
+                        }) { Text(if (slots.isEmpty()) "+ Plage" else "+ Deuxième plage") }
+                    }
                 }
                 if (!valid) {
                     Text(
