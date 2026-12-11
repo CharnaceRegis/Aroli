@@ -44,11 +44,11 @@ android {
         }
         release {
             isDebuggable = false
-            isMinifyEnabled = false
+            // R8 retire le code et les ressources inutilisés : appli plus légère et plus fluide.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
             signingConfig = signingConfigs.getByName("release")
-            // For production, you may want to enable minification:
-            // isMinifyEnabled = true
-            // proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
 
