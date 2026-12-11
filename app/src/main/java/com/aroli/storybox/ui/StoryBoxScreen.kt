@@ -157,10 +157,11 @@ fun StoryBoxScreen(
                 )
             }
             Image(
-                painter = painterResource(id = R.drawable.aroli_reglages_80x80),
+                painter = painterResource(id = R.drawable.aroli_reglages),
                 contentDescription = "Menu parent",
                 modifier = Modifier
-                    .size(40.dp)
+                    .size(48.dp)
+                    .clip(CircleShape)
                     .clickable(onClick = onOpenParentMenu),
             )
         }
