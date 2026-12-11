@@ -20,6 +20,8 @@ import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import com.aroli.storybox.data.AppSettings
 import com.aroli.storybox.data.StoryItem
+import com.aroli.storybox.data.ContentFilter
+import com.aroli.storybox.data.kindsOf
 import com.aroli.storybox.data.positionToKeep
 import com.aroli.storybox.data.remainingMinutes
 import com.aroli.storybox.data.isQuotaReached
@@ -59,6 +61,7 @@ data class PlayerUiState(
     val unavailableMessage: String? = null,
     val isLoading: Boolean = true,  // Tracks whether stories are still being loaded
     val canNavigateBack: Boolean = false,  // True if inside a subfolder (only when using LocalFolderRepository)
+    val rootKinds: Set<ContentFilter> = emptySet(),  // Livres et/ou podcasts détectés à l'accueil
     val downloadingId: String? = null,  // Épisode en cours de téléchargement, un seul à la fois
     val downloadPercent: Int = 0,
 )
@@ -320,7 +323,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             val stories = repository.list()
             val index = startIndex.coerceIn(0, (stories.size - 1).coerceAtLeast(0))
             val canNavigateBack = folderNavigableRepository?.canNavigateBack() ?: false
-            _uiState.update { it.copy(stories = stories, currentIndex = index, isLoading = false, canNavigateBack = canNavigateBack) }  // Mark loading complete
+            _uiState.update { it.copy(stories = stories, currentIndex = index, isLoading = false, canNavigateBack = canNavigateBack, rootKinds = kindsOf(stories)) }  // Mark loading complete
             // Fermer le menu parent recharge la liste : l'histoire en cours ne doit pas s'arrêter pour autant.
             // ponytail: elle joue jusqu'au bout même si le parent vient de la retirer.
             if (player.isPlaying) {

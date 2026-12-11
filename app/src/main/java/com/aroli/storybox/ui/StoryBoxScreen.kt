@@ -33,6 +33,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
@@ -65,6 +66,7 @@ fun StoryBoxScreen(
     onOpenFolder: (StoryItem) -> Unit = {},
     onGoBack: () -> Unit = {},
     canNavigateBack: Boolean = false,
+    rootKinds: Set<ContentFilter> = emptySet(),
     showBatteryPercentage: Boolean = true,
     showTimeDisplay: Boolean = true,
     currentTime: String = "",
@@ -72,8 +74,8 @@ fun StoryBoxScreen(
     onFilterChange: (ContentFilter?) -> Unit = {},
 ) {
     // À la racine seulement : dans un livre ou une émission, il n'y a rien à départager.
-    val showFilter = !canNavigateBack && canFilter(stories)
-    val visible = visibleStories(stories, filter.takeIf { showFilter })
+    val activeFilter = filter.takeIf { !canNavigateBack && canFilter(stories) }
+    val visible = visibleStories(stories, activeFilter)
     val shown = visible.map { it.value }
     Box(modifier = Modifier.fillMaxSize()) {
         // Chaque niveau a sa propre position de défilement.
@@ -81,7 +83,7 @@ fun StoryBoxScreen(
         key(stories.firstOrNull()?.id) {
             StoryStrip(
                 stories = shown,
-                filter = filter.takeIf { showFilter },
+                filter = activeFilter,
                 currentIndex = visible.indexOfFirst { it.index == currentIndex },
                 readIds = readIds,
                 isPlaying = isPlaying,
@@ -108,15 +110,22 @@ fun StoryBoxScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             BatteryIndicator(showPercentage = showBatteryPercentage)
-            if (showFilter) {
-                for ((value, icon, label) in listOf(
-                    Triple(ContentFilter.BOOKS, R.drawable.aroli_livres, "Livres"),
-                    Triple(ContentFilter.PODCASTS, R.drawable.aroli_podcasts, "Podcasts"),
-                )) {
-                    // Retoucher le bouton choisi ramène tout.
-                    FilterButton(icon, label, selected = filter == value, dimmed = filter != null && filter != value) {
-                        onFilterChange(value.takeIf { filter != value })
-                    }
+            // Une icône par sorte détectée. Dans un livre ou une émission : grisée, le choix reste cerclé.
+            // Un choix mémorisé dont la sorte a disparu reste enregistré, sans éteindre l'autre icône.
+            val choice = filter?.takeIf { it in rootKinds }
+            for ((value, icon, label) in listOf(
+                Triple(ContentFilter.BOOKS, R.drawable.aroli_livres, "Livres"),
+                Triple(ContentFilter.PODCASTS, R.drawable.aroli_podcasts, "Podcasts"),
+            )) {
+                if (value !in rootKinds) continue
+                // Retoucher le bouton choisi ramène tout.
+                FilterButton(
+                    icon, label,
+                    selected = choice == value,
+                    dimmed = choice != null && choice != value,
+                    enabled = !canNavigateBack,
+                ) {
+                    onFilterChange(value.takeIf { choice != value })
                 }
             }
         }
@@ -148,18 +157,19 @@ fun StoryBoxScreen(
     }
 }
 
-/** Médaillon rond : le choisi est cerclé de crème, l'autre s'efface. */
+/** Médaillon rond : le choisi est cerclé de crème, l'autre s'efface. Inactif, il est nettement éteint. */
 @Composable
-private fun FilterButton(icon: Int, label: String, selected: Boolean, dimmed: Boolean, onClick: () -> Unit) {
+private fun FilterButton(icon: Int, label: String, selected: Boolean, dimmed: Boolean, enabled: Boolean, onClick: () -> Unit) {
     Image(
         painter = painterResource(icon),
         contentDescription = label,
-        alpha = if (dimmed) 0.7f else 1f,
         modifier = Modifier
             .size(48.dp)
+            // Sur l'ensemble, pour éteindre aussi le cercle.
+            .alpha(if (!enabled) 0.35f else if (dimmed) 0.7f else 1f)
             .clip(CircleShape)
             .border(2.dp, if (selected) Color(0xFFEBDDBF) else Color.Transparent, CircleShape)
-            .selectable(selected = selected, role = Role.Button, onClick = onClick),
+            .selectable(selected = selected, enabled = enabled, role = Role.Button, onClick = onClick),
     )
 }
 

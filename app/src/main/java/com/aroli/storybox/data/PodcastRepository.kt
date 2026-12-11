@@ -152,8 +152,12 @@ enum class ContentFilter { BOOKS, PODCASTS }
 
 val StoryItem.isPodcast: Boolean get() = id.startsWith(FOLDER_PREFIX)
 
+/** Les sortes d'éléments présentes : livres, podcasts, ou les deux. */
+fun kindsOf(stories: List<StoryItem>): Set<ContentFilter> =
+    stories.map { if (it.isPodcast) ContentFilter.PODCASTS else ContentFilter.BOOKS }.toSet()
+
 /** Le filtre n'a de sens que s'il y a des livres et des podcasts à départager. */
-fun canFilter(stories: List<StoryItem>): Boolean = stories.any { it.isPodcast } && stories.any { !it.isPodcast }
+fun canFilter(stories: List<StoryItem>): Boolean = kindsOf(stories).size > 1
 
 /** Les éléments à montrer, avec leur place dans la liste complète que suit le lecteur. */
 fun visibleStories(stories: List<StoryItem>, filter: ContentFilter?): List<IndexedValue<StoryItem>> {

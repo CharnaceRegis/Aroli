@@ -52,6 +52,7 @@ fun KidScreen(
             player.goBack()
         },
         canNavigateBack = uiState.canNavigateBack,
+        rootKinds = uiState.rootKinds,
         showBatteryPercentage = settings.showBatteryPercentage,
         showTimeDisplay = settings.showTimeDisplay,
         currentTime = currentTime,
