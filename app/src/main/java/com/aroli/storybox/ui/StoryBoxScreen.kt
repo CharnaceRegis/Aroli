@@ -118,24 +118,7 @@ fun StoryBoxScreen(
             }
         }
 
-        // Time display in top-center
-        if (showTimeDisplay && currentTime.isNotEmpty()) {
-            Row(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(top = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = currentTime,
-                    style = MaterialTheme.typography.labelSmall,
-                    fontSize = 12.sp,
-                    color = Color.Gray,
-                )
-            }
-        }
-
-        // Settings icon in top-right
+        // Heure et menu parent en haut à droite
         Row(
             modifier = Modifier
                 .align(Alignment.TopEnd)
@@ -143,6 +126,13 @@ fun StoryBoxScreen(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            if (showTimeDisplay && currentTime.isNotEmpty()) {
+                Text(
+                    text = currentTime,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = Color.Gray,
+                )
+            }
             Image(
                 painter = painterResource(id = R.drawable.aroli_reglages_80x80),
                 contentDescription = "Menu parent",
@@ -162,7 +152,7 @@ private fun FilterButton(icon: Int, label: String, selected: Boolean, dimmed: Bo
         contentDescription = label,
         alpha = if (dimmed) 0.4f else 1f,
         modifier = Modifier
-            .size(64.dp)
+            .size(48.dp)
             .clip(CircleShape)
             .border(2.dp, if (selected) Color(0xFFEBDDBF) else Color.Transparent, CircleShape)
             .selectable(selected = selected, role = Role.Button, onClick = onClick),
