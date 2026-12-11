@@ -46,7 +46,7 @@ internal val Ivory = Color(0xFFE8DCC8)
 private const val WRITING_MILLIS = 2000
 
 /** Position (en fraction de la zone), rayon en dp et décalage de scintillement d'une étoile. */
-private class Star(val x: Float, val y: Float, val radius: Float, val shift: Float)
+internal class Star(val x: Float, val y: Float, val radius: Float, val shift: Float)
 
 private val STARS = listOf(
     Star(0.12f, 0.20f, 9f, 0f),
@@ -142,8 +142,8 @@ fun LoadingScreen() {
 }
 
 /** Les étoiles qui scintillent, réparties dans toute la zone de dessin ; `alpha` sert à les faire apparaître. */
-private fun DrawScope.drawStars(phase: Float, alpha: Float) {
-    STARS.forEach { star ->
+private fun DrawScope.drawStars(phase: Float, alpha: Float, stars: List<Star> = STARS) {
+    stars.forEach { star ->
         val twinkle = 0.55f + 0.45f * sin(phase + star.shift)
         drawStar(Offset(size.width * star.x, size.height * star.y), star.radius.dp.toPx(), twinkle * alpha)
     }
@@ -151,14 +151,14 @@ private fun DrawScope.drawStars(phase: Float, alpha: Float) {
 
 /** Le ciel étoilé de l'ouverture, réutilisé derrière les écrans de présentation. */
 @Composable
-internal fun Starfield(modifier: Modifier = Modifier) {
+internal fun Starfield(modifier: Modifier = Modifier, stars: List<Star> = STARS) {
     val phase by rememberInfiniteTransition(label = "stars").animateFloat(
         initialValue = 0f,
         targetValue = 2 * PI.toFloat(),
         animationSpec = infiniteRepeatable(tween(2400, easing = LinearEasing)),
         label = "phase",
     )
-    Canvas(modifier = modifier) { drawStars(phase, 1f) }
+    Canvas(modifier = modifier) { drawStars(phase, 1f, stars) }
 }
 
 /** Étoile à quatre branches, comme celles des illustrations. */
