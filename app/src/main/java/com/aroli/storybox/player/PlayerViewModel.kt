@@ -105,6 +105,10 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
 
     private var listeningJob: Job? = null
 
+    // Tenus en mémoire : à l'enchaînement, la place du chapitre suivant doit être connue sans attendre le disque.
+    private val positions = settings.positions.stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
+    private val readChapters = settings.readChapters.stateIn(viewModelScope, SharingStarted.Eagerly, emptySet<String>())
+
     /** Date et heure d'un même instant, relues toutes les 10 s : plages et remise à zéro à minuit. */
     private val clock = flow {
         while (true) {
@@ -186,6 +190,9 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 if (reason != Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) return
                 val id = mediaItem?.mediaId ?: return
+                // Chapitre déjà commencé : il reprend à sa place, sinon la sauvegarde suivante l'effacerait.
+                val saved = positions.value[id] ?: 0L
+                if (saved > 0 && id !in readChapters.value) player.seekTo(saved)
                 val index = _uiState.value.stories.indexOfFirst { it.id == id }
                 preparedIndex = index.takeIf { it >= 0 }
                 _uiState.update { it.copy(loadedId = id, currentIndex = if (index >= 0) index else it.currentIndex) }
@@ -381,14 +388,19 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
 
     /** Place choisie par appui long : le lecteur s'y rend s'il tient cette piste, sinon elle y attend. */
     fun seek(id: String, ms: Long) {
+        val duration = _uiState.value.stories.firstOrNull { it.id == id }?.durationSeconds
+        // Même règle qu'à l'écoute : placée juste avant la fin, la piste est lue.
+        val finished = ms > 0 && duration != null && nearEnd(ms, duration * 1_000)
+        val target = if (finished) 0L else ms
         if (player.currentMediaItem?.mediaId == id) {
             // Après la fin, le lecteur est resté « en lecture » : un saut relancerait le son tout seul.
-            if (player.playbackState == Player.STATE_ENDED) player.pause()
-            player.seekTo(ms)
+            if (finished || player.playbackState == Player.STATE_ENDED) player.pause()
+            player.seekTo(target)
         }
         viewModelScope.launch {
-            settings.unmarkRead(setOf(id))  // une place choisie à la main remplace « lu »
-            settings.setPosition(id, ms)
+            // Sinon, une place choisie à la main remplace « lu ».
+            if (finished) settings.markRead(id) else settings.unmarkRead(setOf(id))
+            settings.setPosition(id, target)
         }
     }
 
