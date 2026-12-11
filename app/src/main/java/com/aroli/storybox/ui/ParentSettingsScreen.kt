@@ -48,7 +48,6 @@ import androidx.compose.ui.unit.sp
 import com.aroli.storybox.data.ContentMode
 import com.aroli.storybox.data.ListeningHours
 import com.aroli.storybox.data.normalizeContentUrl
-import com.aroli.storybox.util.VersionInfo
 
 /** Écran « Réglages parents », protégé par le code. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -361,30 +360,6 @@ fun ParentSettingsScreen(
         if (onRemoveKiosk != null) {
             TextButton(onClick = { confirmRemoveKiosk = true }, modifier = Modifier.fillMaxWidth()) {
                 Text("Retirer le mode kiosque", color = MaterialTheme.colorScheme.error)
-            }
-        }
-
-        // Release notes section
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(
-                    "Notes de version",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Text(
-                    VersionInfo.RELEASE_NOTES,
-                    style = MaterialTheme.typography.bodySmall,
-                    fontSize = 10.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
             }
         }
     }
