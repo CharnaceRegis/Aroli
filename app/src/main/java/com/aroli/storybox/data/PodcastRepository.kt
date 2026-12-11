@@ -4,6 +4,7 @@ import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.security.MessageDigest
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
@@ -48,11 +49,18 @@ fun saveFeedIfValid(xml: String, file: File): Boolean {
 
 private fun feedFile(directory: File, source: PodcastSource) = File(directory, "${source.id}.xml")
 
-// ponytail: les flux sont relus à chaque list() (environ 1 Mo) ; les garder
-// en mémoire si l'accueil devient lent.
+private class CachedFeed(val modified: Long, val length: Long, val feed: PodcastFeed?)
+
+// Les flux pèsent plusieurs Mo en tout : chacun n'est analysé qu'à nouveau si son fichier a changé.
+private val parsedFeeds = ConcurrentHashMap<String, CachedFeed>()
+
 internal fun readFeed(directory: File, source: PodcastSource): PodcastFeed? = runCatching {
     val file = feedFile(directory, source)
-    if (file.exists()) parsePodcastFeed(file.readText()) else null
+    if (!file.exists()) return@runCatching null
+    val modified = file.lastModified()
+    val length = file.length()
+    val cached = parsedFeeds[file.path]?.takeIf { it.modified == modified && it.length == length }
+    (cached ?: CachedFeed(modified, length, parsePodcastFeed(file.readText())).also { parsedFeeds[file.path] = it }).feed
 }.getOrNull()  // runCatching couvre aussi le manque de mémoire
 
 class NotEnoughSpaceException : IOException()

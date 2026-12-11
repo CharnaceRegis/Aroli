@@ -5,6 +5,7 @@ import java.io.IOException
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -37,6 +38,18 @@ class PodcastRepositoryTest {
         assertFalse(saveFeedIfValid("<rss><channel><title>Oli</title></channel></rss>", file))
 
         assertEquals(feed, file.readText())
+    }
+
+    @Test
+    fun `un flux inchangé n'est analysé qu'une fois, un flux remplacé est relu`() {
+        val source = PodcastSource("odyssees", "https://example.org/rss")
+        saveFeedIfValid(feed, File(temp.root, "odyssees.xml"))
+        val first = readFeed(temp.root, source)
+        assertSame(first, readFeed(temp.root, source))
+
+        saveFeedIfValid(feed.replace("Oli", "Les Odyssées"), File(temp.root, "odyssees.xml"))
+
+        assertEquals("Les Odyssées", readFeed(temp.root, source)?.title)
     }
 
     @Test
