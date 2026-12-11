@@ -195,7 +195,8 @@ internal fun DownloadButton(done: Boolean, percent: Int?, busy: Boolean, onDownl
             modifier = modifier,
         )
         percent != null -> Box(modifier, contentAlignment = Alignment.Center) {
-            CircularProgressIndicator(progress = { percent / 100f }, modifier = Modifier.fillMaxSize())
+            // La marge de la coche (4 dp) : sans elle le cercle mord sur le bord de la carte.
+            CircularProgressIndicator(progress = { percent / 100f }, modifier = Modifier.fillMaxSize().padding(4.dp))
             Text(text = "$percent", style = MaterialTheme.typography.labelSmall)
         }
         // Reste cliquable pendant un autre téléchargement, pour que le toucher ne lance pas la lecture.
