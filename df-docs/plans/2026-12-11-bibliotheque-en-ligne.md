@@ -102,12 +102,12 @@ bibliothèque ajoutée. Aucun écran enfant.
 téléchargement d'un livre à la fois dans le dossier choisi.
 
 **Acceptance criteria** :
-- [ ] Seuls les fichiers audio et image d'un livre sont retenus ; un livre sans audio n'est pas proposé → unit : `LibraryTest.kt`
-- [ ] 🔒 Un livre est refusé avant tout téléchargement si une taille manque ou vaut zéro, si la somme déborde ou ne laisse pas 200 Mo libres → unit : `LibraryTest.kt`
-- [ ] 🔒 L'écriture s'arrête au-delà de la taille annoncée, et le livre n'est renommé que si chaque fichier reçu fait exactement sa taille → unit : `LibraryTest.kt`
-- [ ] L'état d'un livre (à prendre, en cours, emprunté, déjà sur la boîte, sans tenir compte de la casse) se calcule à partir de la liste en ligne et des dossiers présents avec ou sans marque → unit : `LibraryTest.kt`
-- [ ] 🔒 La purge ne vise que des dossiers `.<nom>.part` à la racine, portant la marque, et jamais le téléchargement en cours → unit : `LibraryTest.kt`
-- [ ] 🔒 La bibliothèque n'envoie ni `PUT`, ni `DELETE`, ni `MOVE`, ni `MKCOL` → unit : `sh -c '! grep -rnE "\"(PUT|DELETE|MOVE|MKCOL)\"" app/src/main'`
+- [x] Seuls les fichiers audio et image d'un livre sont retenus ; un livre sans audio n'est pas proposé → unit : `LibraryTest.kt`
+- [x] 🔒 Un livre est refusé avant tout téléchargement si une taille manque ou vaut zéro, si la somme déborde ou ne laisse pas 200 Mo libres → unit : `LibraryTest.kt`
+- [x] 🔒 L'écriture s'arrête au-delà de la taille annoncée, et le livre n'est renommé que si chaque fichier reçu fait exactement sa taille → unit : `LibraryTest.kt`
+- [x] L'état d'un livre (à prendre, en cours, emprunté, déjà sur la boîte, sans tenir compte de la casse) se calcule à partir de la liste en ligne et des dossiers présents avec ou sans marque → unit : `LibraryTest.kt`
+- [x] 🔒 La purge ne vise que des dossiers `.<nom>.part` à la racine, portant la marque, et jamais le téléchargement en cours → unit : `LibraryTest.kt`
+- [x] 🔒 La bibliothèque n'envoie ni `PUT`, ni `DELETE`, ni `MOVE`, ni `MKCOL` → unit : `sh -c '! grep -rnE "\"(PUT|DELETE|MOVE|MKCOL)\"" app/src/main'`
 - [ ] 🔒 L'en-tête des jaquettes est posé sur la seule requête d'image Koofr, jamais sur le chargeur Coil commun → manuel : relecture du diff
 - [ ] 🔒 Un téléchargement est annulé si le dossier ou le compte change → manuel : vraie boîte
 - [ ] 🔒 Hors plage horaire ou quota atteint, la Bibliothèque ne s'affiche pas → manuel : vraie boîte avec une plage fermée
@@ -129,9 +129,9 @@ téléchargement d'un livre à la fois dans le dossier choisi.
 seul écran Bibliothèque. L'appui long à l'accueil ne change pas.
 
 **Acceptance criteria** :
-- [ ] 🔒 « Retirer » n'est proposé que pour un dossier portant la marque, jamais pour un dossier copié à la main, même sous le même nom → unit : `LibraryTest.kt`
-- [ ] 🔒 La suppression ne vise qu'un enfant direct de la racine, jamais la racine, et relit la marque juste avant → unit : `LibraryTest.kt`
-- [ ] Hors ligne, les livres empruntés restent listés et retirables, avec « Pas de Wi-Fi » → unit : `LibraryTest.kt`
+- [x] 🔒 « Retirer » n'est proposé que pour un dossier portant la marque, jamais pour un dossier copié à la main, même sous le même nom → unit : `LibraryTest.kt`
+- [x] 🔒 La suppression ne vise qu'un enfant direct de la racine, jamais la racine, et relit la marque juste avant → unit : `LibraryTest.kt`
+- [x] Hors ligne, les livres empruntés restent listés et retirables, avec « Pas de Wi-Fi » → unit : `LibraryTest.kt`
 - [ ] Retirer le livre en cours de lecture arrête le son → manuel : vraie boîte
 - [ ] Repris après retrait, le livre retrouve les temps de ses chapitres → manuel : dépend des identifiants SAF de la boîte
 - [ ] L'original est toujours dans Koofr après le retrait → manuel : vrai compte
