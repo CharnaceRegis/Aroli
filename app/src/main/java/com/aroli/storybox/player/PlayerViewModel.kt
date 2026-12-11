@@ -78,7 +78,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     private var downloadJob: Job? = null
 
     /** Dossiers ouverts : position quittée dans le parent (pour la retrouver au retour) et identifiant. */
-    private val parents = ArrayDeque<Pair<Int, String>>()
+    private val parents = ArrayDeque<Parent>()
+    private class Parent(val index: Int, val folderId: String, val stories: List<StoryItem>)
 
     /** Livre auquel appartient la piste dans le lecteur, pour son marque-page. Null hors d'un livre. */
     private var playingBook: String? = null
@@ -385,7 +386,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             // La carte touchée reste sélectionnée au retour.
             val opened = _uiState.value.stories.indexOfFirst { it.id == folder.id }.coerceAtLeast(0)
             _uiState.update { it.copy(currentIndex = opened) }
-            parents.addLast(opened to folder.id)
+            parents.addLast(Parent(opened, folder.id, _uiState.value.stories))
             folderNavigableRepository!!.navigateInto(folder)
             reloadStories(startId = settings.bookmark(folder.id))
         }
@@ -396,7 +397,12 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         if (folderNavigableRepository == null) return
         viewModelScope.launch {
             folderNavigableRepository!!.navigateBack()
-            reloadStories(parents.removeLastOrNull()?.first ?: 0)
+            val parent = parents.removeLastOrNull() ?: return@launch reloadStories()
+            // La liste d'où l'on vient est réaffichée telle quelle : la reconstruire relit le dossier
+            // et chaque flux. Le menu parent, lui, recharge tout par load().
+            preparedIndex = null
+            val canNavigateBack = folderNavigableRepository?.canNavigateBack() ?: false
+            _uiState.update { it.copy(stories = parent.stories, currentIndex = parent.index, canNavigateBack = canNavigateBack, unavailableMessage = null) }
         }
     }
 
@@ -418,7 +424,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         val stories = _uiState.value.stories
         val item = stories.getOrNull(index) ?: return
         // Un fichier local dans un dossier est un chapitre : le livre entier forme la liste de lecture.
-        val book = parents.lastOrNull()?.second?.takeIf { item.audioUri.startsWith("content:") }
+        val book = parents.lastOrNull()?.folderId?.takeIf { item.audioUri.startsWith("content:") }
         // Skip playback if this is a folder
         if (item.isFolder) return
         try {
