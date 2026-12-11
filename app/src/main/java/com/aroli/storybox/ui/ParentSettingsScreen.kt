@@ -48,6 +48,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aroli.storybox.data.ContentMode
+import com.aroli.storybox.data.LibraryCheck
 import com.aroli.storybox.data.ListeningHours
 import com.aroli.storybox.data.normalizeContentUrl
 import kotlinx.coroutines.launch
@@ -88,7 +89,7 @@ fun ParentSettingsScreen(
     onPodcastShownChange: (String, Boolean) -> Unit,
     libraryEmail: String,
     libraryConfigured: Boolean,
-    onTestLibrary: suspend (email: String, password: String) -> String,
+    onTestLibrary: suspend (email: String, password: String) -> LibraryCheck,
 ) {
     var showChangeCodeDialog by remember { mutableStateOf(false) }
     var contentUrlText by remember(contentUrl) { mutableStateOf(contentUrl) }
@@ -443,7 +444,7 @@ private fun ChangeCodeDialog(onConfirm: (String) -> Unit, onDismiss: () -> Unit)
 private fun LibraryCard(
     email: String,
     configured: Boolean,
-    onTest: suspend (email: String, password: String) -> String,
+    onTest: suspend (email: String, password: String) -> LibraryCheck,
 ) {
     var emailText by remember(email) { mutableStateOf(email) }
     // remember et pas rememberSaveable : le mot de passe ne part pas dans l'état sauvegardé.
@@ -487,8 +488,10 @@ private fun LibraryCard(
                     scope.launch {
                         testing = true
                         message = null
-                        message = onTest(emailText, password)
-                        password = ""
+                        val check = onTest(emailText, password)
+                        message = check.message
+                        // Après un échec, la saisie reste : pas à retaper si c'était le Wi-Fi.
+                        if (check.ok) password = ""
                         testing = false
                     }
                 },

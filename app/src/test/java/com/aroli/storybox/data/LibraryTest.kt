@@ -1,5 +1,6 @@
 package com.aroli.storybox.data
 
+import kotlinx.coroutines.runBlocking
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -132,5 +133,55 @@ class LibraryTest {
         assertEquals("✓ 0 livre trouvé", message(LibraryEntry("seul.mp3", false, 1)))
         assertEquals("✓ 1 livre trouvé", message(book))
         assertEquals("✓ 2 livres trouvés", message(book, book))
+    }
+
+    private class Check(val result: LibraryCheck, val tried: String?, val saved: List<Pair<String, String>>)
+
+    private fun check(typed: String, saved: String?, listing: LibraryListing): Check = runBlocking {
+        var tried: String? = null
+        val writes = mutableListOf<Pair<String, String>>()
+        val result = checkLibraryAccount(
+            email = account.email,
+            typedPassword = typed,
+            savedPassword = saved,
+            list = { tried = it.password; listing },
+            save = { email, password -> writes += email to password },
+        )
+        Check(result, tried, writes)
+    }
+
+    @Test
+    fun `un compte refusé n'écrase pas celui enregistré`() {
+        val failures = listOf(LibraryListing.BadCredentials, LibraryListing.NoNetwork, LibraryListing.NoFolder)
+        failures.forEach { failure ->
+            val refused = check(typed = "faute", saved = "secret-de-test", listing = failure)
+
+            assertEquals(emptyList<Pair<String, String>>(), refused.saved)
+            assertEquals(false, refused.result.ok)
+            assertEquals(libraryMessage(failure), refused.result.message)
+        }
+    }
+
+    @Test
+    fun `un compte accepté est enregistré, champ vide compris`() {
+        val accepted = LibraryListing.Success(emptyList())
+
+        val typed = check(typed = "nouveau", saved = "ancien", listing = accepted)
+        assertEquals("nouveau", typed.tried)
+        assertEquals(listOf(account.email to "nouveau"), typed.saved)
+
+        // Champ vide : on essaie l'enregistré, et le vide transmis le conserve.
+        val kept = check(typed = " ", saved = "ancien", listing = accepted)
+        assertEquals("ancien", kept.tried)
+        assertEquals(listOf(account.email to " "), kept.saved)
+        assertEquals(true, kept.result.ok)
+    }
+
+    @Test
+    fun `sans aucun mot de passe, rien n'est envoyé`() {
+        val none = check(typed = "", saved = null, listing = LibraryListing.NoNetwork)
+
+        assertNull(none.tried)
+        assertEquals("Saisir le mot de passe d'application", none.result.message)
     }
 }

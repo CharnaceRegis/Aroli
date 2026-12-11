@@ -145,3 +145,25 @@ fun libraryMessage(listing: LibraryListing): String = when (listing) {
     LibraryListing.NoNetwork -> "Pas de connexion à Koofr : vérifier le Wi-Fi"
     is LibraryListing.Failed -> "Réponse de Koofr illisible (code ${listing.code})"
 }
+
+/** Résultat de « Tester la connexion » ; [ok] dit que Koofr a accepté le compte. */
+class LibraryCheck(val message: String, val ok: Boolean)
+
+/**
+ * Essaie le mot de passe saisi ou, à défaut, celui déjà enregistré.
+ * N'enregistre que si Koofr l'accepte : une faute de frappe n'écrase pas le bon.
+ */
+suspend fun checkLibraryAccount(
+    email: String,
+    typedPassword: String,
+    savedPassword: String?,
+    list: suspend (LibraryCredentials) -> LibraryListing,
+    save: suspend (email: String, password: String) -> Unit,
+): LibraryCheck {
+    val secret = typedPassword.trim().ifEmpty { savedPassword.orEmpty() }
+    if (secret.isEmpty()) return LibraryCheck("Saisir le mot de passe d'application", ok = false)
+    val listing = list(LibraryCredentials(email.trim(), secret))
+    val ok = listing is LibraryListing.Success
+    if (ok) save(email, typedPassword)
+    return LibraryCheck(libraryMessage(listing), ok)
+}

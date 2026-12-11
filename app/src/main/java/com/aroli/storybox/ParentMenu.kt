@@ -11,10 +11,8 @@ import androidx.lifecycle.lifecycleScope
 import com.aroli.storybox.data.AppSettings
 import com.aroli.storybox.data.GitHubContentRepository
 import com.aroli.storybox.data.PodcastSource
-import com.aroli.storybox.data.LibraryCredentials
-import com.aroli.storybox.data.LibraryListing
 import com.aroli.storybox.data.StoryItem
-import com.aroli.storybox.data.libraryMessage
+import com.aroli.storybox.data.checkLibraryAccount
 import com.aroli.storybox.data.listLibrary
 import com.aroli.storybox.ui.ManageStoriesScreen
 import com.aroli.storybox.ui.ParentSettingsScreen
@@ -81,15 +79,13 @@ fun ParentMenu(
         libraryEmail = settings.libraryEmail,
         libraryConfigured = settings.libraryConfigured,
         onTestLibrary = { email, password ->
-            val secret = password.trim().ifEmpty { appSettings.libraryCredentials()?.password.orEmpty() }
-            if (secret.isEmpty()) {
-                "Saisir le mot de passe d'application"
-            } else {
-                val listing = listLibrary(LibraryCredentials(email.trim(), secret))
-                // Enregistré seulement si Koofr l'accepte : une faute de frappe n'écrase pas le bon.
-                if (listing is LibraryListing.Success) appSettings.setLibraryAccount(email, password)
-                libraryMessage(listing)
-            }
+            checkLibraryAccount(
+                email = email,
+                typedPassword = password,
+                savedPassword = appSettings.libraryCredentials()?.password,
+                list = { listLibrary(it) },
+                save = appSettings::setLibraryAccount,
+            )
         },
     )
 }
