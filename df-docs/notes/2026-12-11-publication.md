@@ -2,6 +2,9 @@
 
 Étapes à faire à la main, dans cet ordre.
 
+**Pas avant la revue de la partie web** (bibliothèque en ligne) : le dépôt reste
+privé jusque-là.
+
 ## 1. CI
 
 Fusionner la PR qui ajoute `.github/workflows/ci.yml` : tests unitaires, lint et
