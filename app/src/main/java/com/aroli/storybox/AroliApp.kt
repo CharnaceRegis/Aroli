@@ -130,10 +130,10 @@ fun AroliApp(
         }
     }
 
-    // Un nouveau flux ou un livre emprunté recharge la liste, mais seulement à l'accueil : l'enfant
-    // n'est ni dans un livre ni dans la bibliothèque, que l'écran de chargement recouvrirait.
-    LaunchedEffect(newFeedPending, uiState.canNavigateBack, showLibrary) {
-        if (newFeedPending && !uiState.canNavigateBack && !showLibrary) {
+    // Un nouveau flux ou un livre emprunté recharge la liste, mais pas depuis un livre : le
+    // rechargement ramène à l'accueil. Dans la bibliothèque il passe inaperçu.
+    LaunchedEffect(newFeedPending, uiState.canNavigateBack) {
+        if (newFeedPending && !uiState.canNavigateBack) {
             newFeedPending = false
             forceReloadKey += 1
         }

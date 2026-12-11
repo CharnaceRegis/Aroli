@@ -63,7 +63,7 @@ data class PlayerUiState(
     val isBuffering: Boolean = false,  // Playback asked for, sound not there yet
     val loadedId: String? = null,  // Item the player holds, which may differ from the one on screen
     val unavailableMessage: String? = null,
-    val isLoading: Boolean = true,  // Tracks whether stories are still being loaded
+    val isLoading: Boolean = true,  // Vrai seulement jusqu'à la première liste
     val canNavigateBack: Boolean = false,  // True if inside a subfolder (only when using LocalFolderRepository)
     val rootKinds: Set<ContentFilter> = emptySet(),  // Livres et/ou podcasts détectés à l'accueil
     val downloadingId: String? = null,  // Épisode en cours de téléchargement, un seul à la fois
@@ -336,7 +336,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         this.repository = repository
         this.folderNavigableRepository = extractFolderNavigableRepository(repository)
         parents.clear()  // le nouveau dépôt repart de l'accueil
-        _uiState.update { it.copy(isLoading = true) }  // Mark as loading
+        // Un rechargement garde la liste affichée : l'écran de chargement ne revient pas.
         viewModelScope.launch {
             val listed = listOrNull(repository)
             val stories = listed.orEmpty()
