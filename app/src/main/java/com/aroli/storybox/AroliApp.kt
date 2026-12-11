@@ -1,6 +1,10 @@
 package com.aroli.storybox
 
 import androidx.activity.ComponentActivity
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -8,6 +12,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -31,6 +36,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+/** Durée minimale de l'ouverture, en millisecondes. */
+private const val INTRO_MILLIS = 5000L
+private const val INTRO_FADE_MILLIS = 700
 
 /** La racine de l'interface : les tâches de fond, puis le choix de l'écran à afficher. */
 @Composable
@@ -76,6 +85,14 @@ fun AroliApp(
             currentTime = String.format(Locale.getDefault(), "%02d:%02d", now.hour, now.minute)
             delay(1000)
         }
+    }
+
+    // Ouverture au lancement : le chargement seul est trop bref pour lire « Aroli ».
+    // rememberSaveable : le passage portrait/paysage du menu parent ne la rejoue pas.
+    var introDone by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(INTRO_MILLIS)
+        introDone = true
     }
 
     // Update check timer on state changes (triggers recomposition of sleep effect)
@@ -139,6 +156,16 @@ fun AroliApp(
         }
     }
 
+    // Ouverture au lancement, puis attente de la liste des histoires.
+    val opening = !introDone || uiState.isLoading || blocked == null
+
+    // Faux au premier affichage de l'accueil, même si la liste arrive après les 5 s : les
+    // vignettes entrent alors une à une. Ensuite elles sont simplement là.
+    var revealed by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(opening) {
+        if (!opening) revealed = true
+    }
+
     Box(modifier = Modifier.fillMaxSize()) {
         // L'ordre compte : la première condition vraie l'emporte.
         if (showSleepMode) {
@@ -171,20 +198,29 @@ fun AroliApp(
                     showCodeDialog = true
                 },
             )
-        } else if (uiState.isLoading || blocked == null) {
-            // Show loading screen while stories are being loaded
-            LoadingScreen()
-        } else {
+        } else if (!uiState.isLoading && blocked == false) {
+            // Composé sous l'ouverture dès que la liste est là : les couvertures se chargent
+            // et le fondu ne démarre pas sur un écran encore à dessiner.
             KidScreen(
                 uiState = uiState,
                 settings = settings,
                 readIds = readChapters,
+                revealed = revealed,
                 currentTime = currentTime,
                 player = playerViewModel,
                 onInteraction = ::onInteraction,
                 onOpenParentMenu = { showCodeDialog = true },
                 onFilterChange = { filter -> activity.lifecycleScope.launch { appSettings.setContentFilter(filter) } },
             )
+        }
+
+        // L'ouverture recouvre tout et s'efface en fondu sur l'écran suivant.
+        AnimatedVisibility(
+            visible = opening && !showSleepMode && !showSettings && !showManageStories && blocked != true,
+            enter = EnterTransition.None,
+            exit = fadeOut(tween(INTRO_FADE_MILLIS)),
+        ) {
+            LoadingScreen()
         }
 
         if (!showSettings && !showManageStories) {

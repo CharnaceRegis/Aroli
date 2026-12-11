@@ -12,6 +12,7 @@ fun KidScreen(
     uiState: PlayerUiState,
     settings: CurrentSettings,
     readIds: Set<String>,
+    revealed: Boolean,  // faux tant que l'ouverture du lancement couvre l'écran
     currentTime: String,
     player: PlayerViewModel,
     onInteraction: () -> Unit,  // tout geste de l'enfant repousse la mise en veille
@@ -24,6 +25,7 @@ fun KidScreen(
         stories = uiState.stories,
         currentIndex = uiState.currentIndex,
         readIds = readIds,
+        revealed = revealed,
         unavailableMessage = uiState.unavailableMessage,
         isPlaying = uiState.isPlaying && isShownItemLoaded,
         isBuffering = uiState.isBuffering && isShownItemLoaded,
