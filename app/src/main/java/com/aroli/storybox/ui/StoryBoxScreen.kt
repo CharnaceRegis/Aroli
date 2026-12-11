@@ -100,7 +100,8 @@ fun StoryBoxScreen(
         Row(
             modifier = Modifier
                 .align(Alignment.TopStart)
-                .padding(16.dp),
+                .padding(16.dp)
+                .height(48.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -122,7 +123,8 @@ fun StoryBoxScreen(
         Row(
             modifier = Modifier
                 .align(Alignment.TopEnd)
-                .padding(16.dp),
+                .padding(16.dp)
+                .height(48.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -150,7 +152,7 @@ private fun FilterButton(icon: Int, label: String, selected: Boolean, dimmed: Bo
     Image(
         painter = painterResource(icon),
         contentDescription = label,
-        alpha = if (dimmed) 0.4f else 1f,
+        alpha = if (dimmed) 0.7f else 1f,
         modifier = Modifier
             .size(48.dp)
             .clip(CircleShape)
