@@ -2,7 +2,7 @@
 assignee: CRegis
 created: 2026-12-11
 sensible: non
-status: in-progress
+status: implemented
 feature: presentation-aroli
 adr: —
 chantier: —
@@ -139,3 +139,21 @@ croix en haut à droite à la place de « C'est parti ».
 - **Icônes** : composées avec celles déjà dans l'appli plutôt qu'une image dessinée. *Pourquoi* : l'enfant les reconnaîtra à l'identique sur le vrai écran, et rien n'est à fournir.
 - **Barre de navigation** : branche d'écran dans la chaîne de `AroliApp.kt`, avant l'accueil et après l'écran de nuit. *Pourquoi* : le kiosque, et la nuit passe devant.
 - **Orientation** : rien à prévoir, l'appli est verrouillée en paysage (`sensorLandscape`).
+
+## Retrospective
+
+### Divergences vs plan
+- Ligne COVER retirée de la liste (l'image n'est pas celle des histoires, demande de l'utilisateur).
+- Pas de bouton « C'est parti » : la flèche de retour retournée (`aroli_retour_arrow`, scaleX = -1) fait « suivant ».
+- Pas de croix pour « i » : la flèche de retour dans son sens d'origine, en bas à gauche.
+- « i » rejoue la liste avec son animation (pop, descriptions lettre à lettre) sans le texte d'accueil.
+- Ligne `INFO` (« Revoir cette présentation ») ajoutée à la liste, entre la graine et les réglages.
+- Étoiles de l'ouverture réutilisées derrière les deux écrans (`Starfield`), pause du texte portée à 4,5 s.
+- `aroli_info.jpg` réduit à 256 px.
+
+### Decouvertes
+- La fenêtre démarre ~75 px à droite du bord gauche (encoche paysage) : `PresentationScreen` lit `getLocationOnScreen` pour centrer sur l'écran.
+
+### Clôture
+- Plan clos à la demande de l'utilisateur avec 7 critères manuels non vus sur la boîte (toucher qui saute à la fin, lancement suivant sans présentation, quitter en route, case du menu parent, nuit pendant la présentation, « i » qui repousse la veille, retour de « i » sans changer le réglage). `/df-review` non lancé.
+- Avant d'offrir la boîte : recocher « Montrer la présentation » (défaut « oui »).
