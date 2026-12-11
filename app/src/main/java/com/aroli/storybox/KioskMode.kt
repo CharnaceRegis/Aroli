@@ -6,6 +6,7 @@ import android.content.ComponentName
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.Build
+import android.os.UserManager
 import com.aroli.storybox.data.releaseWifiLocationPermission
 import kotlinx.coroutines.delay
 
@@ -43,6 +44,7 @@ fun Activity.removeDeviceOwner() {
     if (!dpm.isDeviceOwnerApp(packageName)) return
     releaseWifiLocationPermission(this)
     releaseHomeIfDeviceOwner()
+    dpm.clearUserRestriction(ComponentName(this, AdminReceiver::class.java), UserManager.DISALLOW_SAFE_BOOT)
     try {
         stopLockTask()
     } catch (e: RuntimeException) {
@@ -60,6 +62,8 @@ private fun Activity.applyDeviceOwnerLockTaskConfigIfEnrolled() {
     if (!dpm.isDeviceOwnerApp(packageName)) return
     val admin = ComponentName(this, AdminReceiver::class.java)
     dpm.setLockTaskPackages(admin, arrayOf(packageName))
+    // Le mode sans échec désactive les applis installées, donc le kiosque.
+    dpm.addUserRestriction(admin, UserManager.DISALLOW_SAFE_BOOT)
     // setLockTaskFeatures n'existe qu'à partir d'API 28 ; avant, le lock task masque déjà tout.
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
         dpm.setLockTaskFeatures(admin, DevicePolicyManager.LOCK_TASK_FEATURE_NONE)

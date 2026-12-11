@@ -1,6 +1,10 @@
 package com.aroli.storybox.ui
 
 import android.text.format.DateUtils
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -34,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -49,6 +54,14 @@ import com.aroli.storybox.data.StoryItem
 private val CardWidth = 140.dp
 private val SidePadding = 24.dp
 
+// Entrée des vignettes après l'ouverture : l'une après l'autre, avec un léger rebond.
+private const val POP_START_MILLIS = 500  // le temps que l'ouverture s'efface
+private const val POP_STAGGER_MILLIS = 130
+private const val POP_MILLIS = 450
+private const val POP_LAST_RANK = 7  // au-delà, hors de l'écran : elles arrivent ensemble
+private const val POP_TOTAL_MILLIS = POP_LAST_RANK * POP_STAGGER_MILLIS + POP_MILLIS
+private val PopEasing = CubicBezierEasing(0.34f, 1.56f, 0.64f, 1f)
+
 /** Tous les niveaux : on fait glisser avec le doigt, on touche une carte pour ouvrir ou écouter. */
 @Composable
 internal fun StoryStrip(
@@ -56,6 +69,7 @@ internal fun StoryStrip(
     filter: ContentFilter?,
     currentIndex: Int,
     readIds: Set<String>,
+    revealed: Boolean,
     isPlaying: Boolean,
     isBuffering: Boolean,
     downloadingId: String?,
@@ -89,6 +103,11 @@ internal fun StoryStrip(
         }
     }
 
+    val pop = remember { Animatable(if (revealed) POP_TOTAL_MILLIS.toFloat() else 0f) }
+    LaunchedEffect(revealed) {
+        if (revealed) pop.animateTo(POP_TOTAL_MILLIS.toFloat(), tween(POP_TOTAL_MILLIS, POP_START_MILLIS, LinearEasing))
+    }
+
     Column(modifier = Modifier.fillMaxSize().padding(top = 64.dp)) {
         Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
             LazyRow(
@@ -102,7 +121,15 @@ internal fun StoryStrip(
                     val current = index == currentIndex
                     Card(
                         border = if (current) BorderStroke(3.dp, MaterialTheme.colorScheme.primary) else null,
-                        modifier = Modifier.animateItem().width(CardWidth).heightIn(max = 200.dp).fillMaxHeight().clickable { if (story.isFolder) onOpenFolder(story) else onSelect(index) },
+                        modifier = Modifier.animateItem().width(CardWidth).heightIn(max = 200.dp).fillMaxHeight()
+                            .graphicsLayer {
+                                val rank = (index - listState.firstVisibleItemIndex).coerceIn(0, POP_LAST_RANK)
+                                val t = ((pop.value - rank * POP_STAGGER_MILLIS) / POP_MILLIS).coerceIn(0f, 1f)
+                                alpha = (2f * t).coerceAtMost(1f)
+                                scaleX = 0.5f + 0.5f * PopEasing.transform(t)
+                                scaleY = scaleX
+                            }
+                            .clickable { if (story.isFolder) onOpenFolder(story) else onSelect(index) },
                     ) {
                         // La pochette prend la hauteur que laissent le titre et la durée.
                         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
