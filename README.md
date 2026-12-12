@@ -49,7 +49,7 @@ Emprunter un livre le télécharge dans le dossier des histoires (Wi-Fi nécessa
 
 ## Les podcasts
 
-Désactivés par défaut : aucune requête réseau tant que le parent ne les a pas activés. Les émissions fournies sont des podcasts jeunesse de Radio France (Les Odyssées, Frissons, Les aventures du professeur Caillou), pour un usage familial.
+Désactivés par défaut : aucun flux n'est lu tant que le parent ne les a pas activés (seule la bibliothèque, à son ouverture, lit `podcasts.txt` sur Koofr). Les émissions fournies sont des podcasts jeunesse de Radio France (Les Odyssées, Frissons, Les aventures du professeur Caillou), pour un usage familial.
 
 Dans l'onglet Podcasts de la bibliothèque, l'enfant emprunte une émission : elle apparaît à l'accueil avec tous ses épisodes, qui s'écoutent en ligne ou se téléchargent pour l'écoute hors ligne. En retirant l'émission, il garde les épisodes déjà téléchargés. Le bouton « Libérer » d'une émission efface ses épisodes pour rendre de la place ; les positions d'écoute restent.
 

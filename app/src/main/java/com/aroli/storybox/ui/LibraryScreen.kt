@@ -75,7 +75,7 @@ internal fun LibraryScreen(
     LaunchedEffect(listState.isScrollInProgress, podcastListState.isScrollInProgress) { onBrowse() }
     // Sans compte Koofr, les livres n'ont rien à offrir : on ouvre sur les podcasts.
     var chosenTab by rememberSaveable { mutableStateOf<LibraryTab?>(null) }
-    val tab = chosenTab ?: if (state.configured || state.loading) LibraryTab.BOOKS else LibraryTab.PODCASTS
+    val tab = chosenTab ?: if (state.configured == false) LibraryTab.PODCASTS else LibraryTab.BOOKS
     // Surface : fond et couleur du texte du thème.
     Surface(modifier = Modifier.fillMaxSize()) {
         // Même disposition que l'accueil : bandeau de 64 dp en haut, flèche retour en bas.
@@ -97,7 +97,9 @@ internal fun LibraryScreen(
                 }
             }
             Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                if (tab == LibraryTab.PODCASTS) {
+                if (tab == LibraryTab.PODCASTS && state.loading && state.podcasts.isEmpty()) {
+                    CircularProgressIndicator()
+                } else if (tab == LibraryTab.PODCASTS) {
                     LazyRow(
                         state = podcastListState,
                         modifier = Modifier.fillMaxSize(),
@@ -117,7 +119,7 @@ internal fun LibraryScreen(
                     }
                 } else if (state.loading && state.books.isEmpty()) {
                     CircularProgressIndicator()
-                } else if (!state.configured) {
+                } else if (state.configured == false) {
                     Text(
                         text = "Pour emprunter des livres, un parent connecte la bibliothèque Koofr dans les réglages ⚙.",
                         style = MaterialTheme.typography.bodyLarge,
@@ -140,7 +142,7 @@ internal fun LibraryScreen(
             }
             val message = when {
                 tab == LibraryTab.PODCASTS -> state.podcastMessage
-                !state.configured -> null
+                state.configured == false -> null
                 !state.canWrite && !state.loading -> "Un adulte doit rechoisir le dossier dans le menu parent"
                 else -> state.message
             }

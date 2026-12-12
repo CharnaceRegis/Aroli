@@ -29,9 +29,13 @@ fun borrow(borrowed: Set<String>, url: String): Set<String> =
 /** Retire l'adresse ; une adresse absente ne change rien. */
 fun unborrow(borrowed: Set<String>, url: String): Set<String> = borrowed - url
 
+/** L'ordre de l'accueil comme de l'onglet : par nom, sans tenir compte de la casse. */
+fun List<PodcastSource>.byName(nameOf: (PodcastSource) -> String = { it.name }): List<PodcastSource> =
+    sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER, nameOf))
+
 /** Ce que montre l'onglet Podcasts : le catalogue et les empruntées qui n'y sont plus, par nom. */
 fun catalogue(known: List<PodcastSource>, borrowed: List<PodcastSource>): List<PodcastSource> =
-    (known + borrowed).distinctBy { it.url }.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
+    (known + borrowed).distinctBy { it.url }.byName()
 
 /** Plafond du catalogue de Koofr : large, car l'accueil, lui, ne garde que [MAX_BORROWED] émissions. */
 const val MAX_CATALOGUE = 100

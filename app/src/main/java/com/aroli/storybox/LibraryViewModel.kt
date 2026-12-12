@@ -77,7 +77,7 @@ data class LibraryUiState(
     val downloading: String? = null,
     val percent: Int = 0,
     val boxChanges: Int = 0,  // l'accueil se recharge quand il augmente
-    val configured: Boolean = false,  // compte Koofr et dossier : sinon l'onglet Livres invite à les régler
+    val configured: Boolean? = null,  // compte Koofr et dossier (null : pas encore su) ; sinon l'onglet Livres invite à les régler
     val podcasts: List<PodcastEntry> = emptyList(),
     val borrowedPodcasts: Set<String> = emptySet(),  // adresses des émissions à l'accueil
     val podcastMessage: String? = null,  // Koofr n'a pas pu donner le catalogue
@@ -115,8 +115,9 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
             _state.update { it.copy(loading = true, message = null, podcastMessage = null) }
             val folder = settings.folderUri.first()
             val account = settings.libraryCredentials()
-            readPodcasts(folder, account?.let { fetchCatalogue(it) })
+            // Avant la lecture du catalogue : l'onglet d'ouverture se choisit sans attendre le réseau.
             _state.update { it.copy(configured = folder != null && account != null) }
+            readPodcasts(folder, account?.let { fetchCatalogue(it) })
             if (folder != null && account != null) {
                 val box = FolderBookStorage(getApplication(), Uri.parse(folder))
                 storage = box

@@ -45,6 +45,17 @@ class PodcastBorrowTest {
     }
 
     @Test
+    fun `byName trie sans tenir compte de la casse, sur le nom donné`() {
+        val sources = listOf("https://example.com/b.xml B", "https://example.com/a.xml a", "https://example.com/c.xml C")
+            .flatMap { parsePodcastList(it) }
+
+        assertEquals(listOf("a", "B", "C"), sources.byName().map { it.name })
+        // Le nom du flux, lu ailleurs, remplace celui de la liste.
+        val titles = mapOf("a.xml" to "Z", "b.xml" to "Y", "c.xml" to "X")
+        assertEquals(listOf("C", "B", "a"), sources.byName { titles.getValue(it.url.substringAfterLast('/')) }.map { it.name })
+    }
+
+    @Test
     fun `une émission ajoutée par podcasts_txt migre avec son identifiant`() {
         val added = parsePodcastList("https://example.com/a.xml Mon émission").single()
 
