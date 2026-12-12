@@ -8,7 +8,7 @@ Une boîte à histoires pour enfant : un vieux téléphone Android transformé e
 
 ## Ce que voit l'enfant
 
-- Une bande de couvertures, en paysage : toucher pour écouter, retoucher pour mettre en pause.
+- Une bande de pochettes, en paysage : toucher pour écouter, retoucher pour mettre en pause.
 - Des livres (un dossier de chapitres) et des podcasts, avec un médaillon de filtre pour chaque sorte.
 - Une reprise là où il s'était arrêté.
 - Une **bibliothèque**, avec un onglet Livres et un onglet Podcasts : il y choisit ce qu'il veut garder sur sa boîte (« Emprunter »), et le retire quand il n'en veut plus. L'accueil ne montre que ce qui est emprunté, pour ne pas le noyer sous cinquante titres.
@@ -53,7 +53,23 @@ Désactivés par défaut : aucun flux n'est lu tant que le parent ne les a pas a
 
 Dans l'onglet Podcasts de la bibliothèque, l'enfant emprunte une émission : elle apparaît à l'accueil avec tous ses épisodes, qui s'écoutent en ligne ou se téléchargent pour l'écoute hors ligne. En retirant l'émission, il garde les épisodes déjà téléchargés. Le bouton « Libérer » d'une émission efface ses épisodes pour rendre de la place ; les positions d'écoute restent.
 
-Pour proposer ses propres émissions, poser un fichier `podcasts.txt` à la racine du dossier `aroli/` de Koofr : une adresse `https` par ligne, suivie d'un nom facultatif (`https://exemple.org/flux.xml Mon émission`), 100 émissions au maximum, le reste est ignoré. La bibliothèque le relit à chaque ouverture : rien à copier dans le téléphone. Cette liste **remplace** les émissions fournies.
+Pour proposer ses propres émissions, poser un fichier `podcasts.txt` à la racine du dossier `aroli/` de Koofr. La bibliothèque le relit à chaque ouverture : rien à copier dans le téléphone. Cette liste **remplace** les émissions fournies.
+
+### Format de `podcasts.txt`
+
+Fichier texte (UTF-8), une émission par ligne : l'adresse du flux RSS, puis un nom facultatif séparé par un espace.
+
+```
+https://exemple.org/flux-histoires.xml Histoires du soir
+https://exemple.org/sciences.xml
+# cette ligne est ignorée
+```
+
+- L'adresse doit commencer par `https://` : une adresse `http://` est ignorée.
+- Sans nom, la bibliothèque affiche le nom de domaine ; un nom est coupé à 60 caractères.
+- Les lignes vides, les commentaires et tout ce qui n'est pas une adresse `https` sont ignorés ; une adresse en double n'est gardée qu'une fois.
+- 100 émissions au maximum et 64 Ko de fichier, le reste est ignoré.
+- Une adresse déjà fournie (Les Odyssées…) garde son nom d'origine, quel que soit celui du fichier.
 
 - Sans `podcasts.txt` sur Koofr, la bibliothèque propose celui du dossier du téléphone (mêmes règles, 30 émissions), sinon les trois émissions fournies.
 - Si Koofr ne répond pas, l'onglet ne montre que les émissions déjà empruntées, avec un message.
