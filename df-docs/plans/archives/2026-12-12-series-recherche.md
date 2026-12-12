@@ -2,7 +2,7 @@
 assignee: CRegis
 created: 2026-12-12
 sensible: non
-status: in-progress
+status: implemented
 feature: podcasts
 spec: —
 adr: —
