@@ -37,3 +37,6 @@ dist/
 Aroli.keystore
 gradle.properties.template
 Aroli.keystore.b64
+
+# livrets personnalisés (prénom d'un enfant) : jamais dans le dépôt
+livret/livret_a5_pour_*.pdf
