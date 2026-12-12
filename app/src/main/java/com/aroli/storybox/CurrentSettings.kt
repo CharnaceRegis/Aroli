@@ -19,7 +19,9 @@ data class CurrentSettings(
     val storyLanguage: String = "fr",
     val selectedStoryIds: Set<String>? = null,
     val podcastsEnabled: Boolean = false,
+    // hiddenPodcasts ne sert plus qu'à la migration : tant que borrowedPodcasts est null.
     val hiddenPodcasts: Set<String> = emptySet(),
+    val borrowedPodcasts: Set<String>? = null,
     val maxVolumePercent: Int = 100,
     val sleepTimeoutMinutes: Int = 10,
     val showBatteryPercentage: Boolean = true,
@@ -44,6 +46,7 @@ suspend fun AppSettings.readInitialSettings() = CurrentSettings(
     selectedStoryIds = selectedStoryIds.first(),
     podcastsEnabled = podcastsEnabled.first(),
     hiddenPodcasts = hiddenPodcasts.first(),
+    borrowedPodcasts = borrowedPodcasts.first(),
     maxVolumePercent = maxVolumePercent.first(),
     // Lu une fois ici : la présentation décidée au lancement ne bouge pas quand le parent coche la case.
     showPresentation = showPresentation.first(),
@@ -60,6 +63,7 @@ fun rememberCurrentSettings(appSettings: AppSettings, initial: CurrentSettings) 
     selectedStoryIds = appSettings.selectedStoryIds.collectAsStateWithLifecycle(initial.selectedStoryIds).value,
     podcastsEnabled = appSettings.podcastsEnabled.collectAsStateWithLifecycle(initial.podcastsEnabled).value,
     hiddenPodcasts = appSettings.hiddenPodcasts.collectAsStateWithLifecycle(initial.hiddenPodcasts).value,
+    borrowedPodcasts = appSettings.borrowedPodcasts.collectAsStateWithLifecycle(initial.borrowedPodcasts).value,
     maxVolumePercent = appSettings.maxVolumePercent.collectAsStateWithLifecycle(initial.maxVolumePercent).value,
     sleepTimeoutMinutes = appSettings.sleepTimeoutMinutes.collectAsStateWithLifecycle(initial.sleepTimeoutMinutes).value,
     showBatteryPercentage = appSettings.showBatteryPercentage.collectAsStateWithLifecycle(initial.showBatteryPercentage).value,

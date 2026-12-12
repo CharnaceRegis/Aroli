@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="app/src/main/res/drawable-nodpi/icon_appli.jpg" alt="Aroli, le petit renard de la boîte à histoires" width="220">
+</p>
+
 # Aroli
 
 Une boîte à histoires pour enfant : un vieux téléphone Android transformé en lecteur d'histoires et de podcasts, verrouillé en mode kiosque. Android 7 minimum.
@@ -5,14 +9,17 @@ Une boîte à histoires pour enfant : un vieux téléphone Android transformé e
 ## Ce que voit l'enfant
 
 - Une bande de couvertures, en paysage : toucher pour écouter, retoucher pour mettre en pause.
-- Des livres (un dossier de chapitres) et des podcasts, avec un filtre pour chaque sorte.
+- Des livres (un dossier de chapitres) et des podcasts, avec un médaillon de filtre pour chaque sorte.
 - Une reprise là où il s'était arrêté.
+- Une **bibliothèque**, avec un onglet Livres et un onglet Podcasts : il y choisit ce qu'il veut garder sur sa boîte (« Emprunter »), et le retire quand il n'en veut plus. L'accueil ne montre que ce qui est emprunté, pour ne pas le noyer sous cinquante titres.
 
 ## Ce que règle le parent
 
 Le menu parent s'ouvre par la roue dentée, avec un code à 6 chiffres. Le code par défaut est `000000` : **à changer avant de donner le téléphone**. Un code de secours est défini dans `data/AppSettings.kt`.
 
-On y règle le dossier des histoires, les podcasts affichés, les plages d'écoute et la durée par jour, le volume maximal, la mise en veille, le Wi-Fi et la sortie du kiosque.
+On y règle le dossier des histoires, le compte de la bibliothèque en ligne, l'interrupteur des podcasts, les plages d'écoute et la durée par jour, le volume maximal, la mise en veille, le Wi-Fi et la sortie du kiosque.
+
+Au premier lancement, l'accueil est vide et invite le parent à choisir le dossier des histoires.
 
 ## Les histoires
 
@@ -32,13 +39,25 @@ Documents/aroli/
 - Audio : `mp3`, `ogg`, `m4a`, `m4b`, `wav`. Images : `jpg`, `jpeg`, `png`.
 - Les chapitres se suivent dans l'ordre des noms.
 
-Un mode **Web** existe aussi (histoires téléchargées depuis une adresse HTTPS, outils dans `content/`). Il est à revoir.
+Pour trouver des livres audio en français : [litteratureaudio.com](https://www.litteratureaudio.com/). Vérifier les conditions d'usage de chaque enregistrement avant de le copier dans le dossier.
+
+## La bibliothèque en ligne
+
+Pour alimenter la boîte sans la brancher à un ordinateur : un dossier `aroli` sur un compte [Koofr](https://koofr.eu), lu en WebDAV. Chaque livre y est un sous-dossier (audio et jaquette). Le parent saisit l'e-mail du compte et un **mot de passe d'application** dans le menu parent ; ce mot de passe reste dans l'espace privé de l'appli, jamais dans le code. Prévoir un compte réservé à Aroli : le mot de passe d'application ouvre tout le compte.
+
+Emprunter un livre le télécharge dans le dossier des histoires (Wi-Fi nécessaire), puis il s'écoute sans réseau. Le retirer l'efface du téléphone ; l'original reste en ligne et la position d'écoute est gardée. Ne mettre en ligne que des histoires qu'on a le droit de diffuser.
 
 ## Les podcasts
 
-Désactivés par défaut : aucune requête réseau tant que le parent ne les a pas activés. Les émissions fournies sont des podcasts jeunesse, surtout de Radio France, pour un usage familial. Un épisode s'écoute en ligne ou se télécharge pour l'écoute hors ligne.
+Désactivés par défaut : aucun flux n'est lu tant que le parent ne les a pas activés (seule la bibliothèque, à son ouverture, lit `podcasts.txt` sur Koofr). Les émissions fournies sont des podcasts jeunesse de Radio France (Les Odyssées, Frissons, Les aventures du professeur Caillou), pour un usage familial.
 
-Pour choisir ses propres flux, poser un fichier `podcasts.txt` à la racine du dossier : une adresse `https` par ligne, 30 au maximum, le reste est ignoré. Cette liste **remplace** les émissions fournies.
+Dans l'onglet Podcasts de la bibliothèque, l'enfant emprunte une émission : elle apparaît à l'accueil avec tous ses épisodes, qui s'écoutent en ligne ou se téléchargent pour l'écoute hors ligne. En retirant l'émission, il garde les épisodes déjà téléchargés. Le bouton « Libérer » d'une émission efface ses épisodes pour rendre de la place ; les positions d'écoute restent.
+
+Pour proposer ses propres émissions, poser un fichier `podcasts.txt` à la racine du dossier `aroli/` de Koofr : une adresse `https` par ligne, suivie d'un nom facultatif (`https://exemple.org/flux.xml Mon émission`), 100 émissions au maximum, le reste est ignoré. La bibliothèque le relit à chaque ouverture : rien à copier dans le téléphone. Cette liste **remplace** les émissions fournies.
+
+- Sans `podcasts.txt` sur Koofr, la bibliothèque propose celui du dossier du téléphone (mêmes règles, 30 émissions), sinon les trois émissions fournies.
+- Si Koofr ne répond pas, l'onglet ne montre que les émissions déjà empruntées, avec un message.
+- Une émission empruntée que le parent retire ensuite de `podcasts.txt` reste à l'accueil jusqu'à ce que l'enfant la retire. L'accueil garde 30 émissions empruntées au plus.
 
 ## Construire
 
@@ -80,4 +99,4 @@ Aroli devient alors l'écran d'accueil. Pour revenir à un téléphone normal : 
 
 ## Licence et origine
 
-[GPL v3](LICENSE). Projet d'origine : [gougoul88/Aroli](https://github.com/gougoul88/Aroli).
+[GPL v3](LICENSE). Projet d'origine : [gougoul88/Aroli](https://github.com/gougoul88/Aroli). Le dossier `content/` garde les outils de l'ancien mode Web de ce projet, que l'appli n'utilise plus.

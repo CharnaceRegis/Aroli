@@ -30,6 +30,10 @@ val PODCAST_SOURCES = listOf(
     PodcastSource("vrai-ou-faux", "$BASE/podcast_39fe108d-8ba1-46f6-b76c-95135f784043.xml", "Le vrai ou faux junior"),
 )
 
+/** Les émissions proposées d'office par la bibliothèque, tant que le dossier n'a pas de podcasts.txt. */
+val STARTER_PODCASTS = listOf("odyssees", "frissons", "professeur-caillou")
+    .mapNotNull { id -> PODCAST_SOURCES.firstOrNull { it.id == id } }
+
 // Les flux pèsent au plus 2,2 Mo (mesuré le 2026-12-10).
 private const val MAX_FEED_BYTES = 10L * 1024 * 1024
 private const val MAX_ADDED_FEED_BYTES = 5L * 1024 * 1024  // flux de podcasts.txt, non mesurés
@@ -115,6 +119,15 @@ internal fun purgeEpisodes(directory: File, sourceId: String, feed: PodcastFeed)
     File(directory, "audio/$sourceId").listFiles()?.filterNot { it.name in keep }?.forEach { it.delete() }
 }
 
+/** Octets des épisodes téléchargés (et des téléchargements en cours) d'une émission. */
+internal fun episodesSize(directory: File, sourceId: String): Long =
+    File(directory, "audio/$sourceId").listFiles()?.sumOf { it.length() } ?: 0L
+
+/** Efface les épisodes et les `.part` d'une émission ; le flux en cache et les positions d'écoute restent. */
+internal fun freeEpisodes(directory: File, sourceId: String) {
+    File(directory, "audio/$sourceId").listFiles()?.forEach { it.delete() }
+}
+
 private val client by lazy {
     OkHttpClient.Builder()
         .followSslRedirects(false)  // jamais de redirection vers HTTP
@@ -125,11 +138,10 @@ private val client by lazy {
 /** Télécharge les flux. Renvoie true si un podcast jusque-là absent est devenu disponible. */
 suspend fun refreshPodcastFeeds(
     directory: File,
-    hidden: Set<String>,
     sources: List<PodcastSource>,
 ): Boolean = withContext(Dispatchers.IO) {
     var added = false
-    for (source in sources.filterNot { it.id in hidden }) {
+    for (source in sources) {
         val file = feedFile(directory, source)
         val isNew = !file.exists()
         val limit = if (source.isAdded) MAX_ADDED_FEED_BYTES else MAX_FEED_BYTES
@@ -169,7 +181,7 @@ fun visibleStories(stories: List<StoryItem>, filter: ContentFilter?): List<Index
 }
 
 /**
- * Ajoute les podcasts à la racine de [delegate], un dossier par flux en cache.
+ * Ajoute les podcasts empruntés à la racine de [delegate], un dossier par flux en cache.
  * [navigation] est celle du dépôt d'histoires, quand il a des dossiers.
  * Les filtres d'âge et de langue ne s'appliquent pas aux podcasts.
  */
@@ -177,11 +189,10 @@ class PodcastRepository(
     private val delegate: StoryRepository,
     private val navigation: FolderNavigableRepository?,
     private val directory: File,
-    private val hidden: Set<String> = emptySet(),  // podcasts décochés par le parent
-    private val loadSources: () -> List<PodcastSource> = { PODCAST_SOURCES },
+    private val loadBorrowed: () -> List<PodcastSource> = { emptyList() },
 ) : StoryRepository, FolderNavigableRepository {
 
-    private var sources = PODCAST_SOURCES
+    private var sources = emptyList<PodcastSource>()
     private var openSource: PodcastSource? = null
 
     override suspend fun list(): List<StoryItem> = withContext(Dispatchers.IO) {
@@ -189,8 +200,8 @@ class PodcastRepository(
         if (source != null) return@withContext episodes(source)
         val stories = delegate.list()
         if (navigation?.canNavigateBack() == true) return@withContext stories
-        sources = loadSources()
-        stories + sources.filterNot { it.id in hidden }.mapNotNull(::folder)
+        sources = loadBorrowed()
+        stories + sources.mapNotNull(::folder)
     }
 
     private fun folder(source: PodcastSource): StoryItem? = readFeed(directory, source)?.let {

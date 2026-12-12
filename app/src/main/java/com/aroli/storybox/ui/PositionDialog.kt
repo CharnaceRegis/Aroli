@@ -110,6 +110,21 @@ internal fun RemoveDialog(title: String, staysOnline: Boolean, onConfirm: () -> 
     }
 }
 
+/** Libérer les épisodes téléchargés d'une émission : elle reste à sa place, ils se retéléchargent. */
+@Composable
+internal fun FreeSpaceDialog(title: String, size: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    KioskDialog(
+        title = title,
+        onDismiss = onDismiss,
+        actions = {
+            TextButton(onClick = onDismiss) { Text("Annuler") }
+            Button(onClick = onConfirm) { Text("Libérer") }
+        },
+    ) {
+        Text("Effacer les épisodes téléchargés ($size) ? Ils se retéléchargent depuis l'accueil.")
+    }
+}
+
 /**
  * Boîte qui ne prend pas le focus : la barre de navigation reste commandée par l'activité, qui la masque.
  * Un AlertDialog ouvre une fenêtre focalisée, où le ◁ réapparaît.

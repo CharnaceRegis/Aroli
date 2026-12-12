@@ -22,9 +22,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.aroli.storybox.data.AppSettings
 import com.aroli.storybox.data.ContentMode
-import com.aroli.storybox.data.PODCAST_SOURCES
-import com.aroli.storybox.data.podcastName
-import com.aroli.storybox.data.podcastSources
 import com.aroli.storybox.data.presentationItems
 import com.aroli.storybox.data.presentationVisible
 import com.aroli.storybox.data.refreshPodcastFeeds
@@ -79,10 +76,9 @@ fun AroliApp(
     var lastInteractionTime by remember { mutableStateOf(System.currentTimeMillis()) }
     var sleepCheckTimer by remember { mutableStateOf(0L) }  // Track sleep check cycles
     var currentTime by remember { mutableStateOf("") }  // Current time display string
-    var parentPodcasts by remember { mutableStateOf(PODCAST_SOURCES) }
 
-    // Le bouton « Bibliothèque » n'est sur l'accueil qu'avec un compte et un dossier local.
-    val libraryAvailable = settings.libraryConfigured && settings.mode == ContentMode.LOCAL && settings.folderUri != null
+    // Le bouton « Bibliothèque » est toujours là : sans compte ni dossier, elle propose déjà des podcasts.
+    val libraryAvailable = settings.mode == ContentMode.LOCAL
 
     fun onInteraction() {
         lastInteractionTime = System.currentTimeMillis()
@@ -124,7 +120,7 @@ fun AroliApp(
     // du menu parent (le dossier ou podcasts.txt ont pu changer). Rien tant que le menu est ouvert.
     LaunchedEffect(
         settings.mode, settings.folderUri, settings.contentUrl, settings.userAge, settings.storyLanguage,
-        settings.selectedStoryIds, settings.podcastsEnabled, settings.hiddenPodcasts, forceReloadKey, showSettings,
+        settings.selectedStoryIds, settings.podcastsEnabled, settings.borrowedPodcasts, forceReloadKey, showSettings,
     ) {
         if (showSettings) return@LaunchedEffect
         val repository = activity.buildRepository(settings)
@@ -132,12 +128,12 @@ fun AroliApp(
         playerViewModel.load(repository, startIndex)
     }
 
-    // Rafraîchit les flux au démarrage ; aucune requête tant que le parent n'a pas activé les podcasts.
-    // Aussi à la fermeture du menu parent : podcasts.txt a pu changer.
-    LaunchedEffect(settings.podcastsEnabled, settings.hiddenPodcasts, settings.folderUri, showSettings) {
+    // Rafraîchit les flux des émissions empruntées au démarrage et à chaque emprunt ; aucune requête
+    // tant que les podcasts sont désactivés. Aussi à la fermeture du menu parent.
+    LaunchedEffect(settings.podcastsEnabled, settings.borrowedPodcasts, settings.folderUri, showSettings) {
         if (settings.podcastsEnabled && !showSettings) {
-            val sources = withContext(Dispatchers.IO) { podcastSources(activity.applicationContext, settings.folderUri) }
-            if (refreshPodcastFeeds(activity.podcastDirectory, settings.hiddenPodcasts, sources)) newFeedPending = true
+            val sources = withContext(Dispatchers.IO) { activity.homePodcasts(settings) }
+            if (refreshPodcastFeeds(activity.podcastDirectory, sources)) newFeedPending = true
         }
     }
 
@@ -160,16 +156,6 @@ fun AroliApp(
         if (blocked == true) {
             showLibrary = false
             showInfo = false
-        }
-    }
-
-    // Noms des podcasts à cocher dans le menu parent.
-    LaunchedEffect(showSettings, settings.folderUri, forceReloadKey) {
-        if (showSettings) {
-            parentPodcasts = withContext(Dispatchers.IO) {
-                podcastSources(activity.applicationContext, settings.folderUri)
-                    .map { it.copy(name = podcastName(activity.podcastDirectory, it)) }
-            }
         }
     }
 
@@ -223,7 +209,6 @@ fun AroliApp(
                 appSettings = appSettings,
                 settings = settings,
                 listenedMs = listenedMs,
-                podcasts = parentPodcasts,
                 onPickFolder = onPickFolder,
                 onReload = { forceReloadKey += 1 },
                 onManageStories = { showManageStories = true },
@@ -253,6 +238,18 @@ fun AroliApp(
                     // Le son s'arrête avant que les fichiers disparaissent.
                     removableFolder(book.name, library.folders)?.let { playerViewModel.forgetBook(it.id) }
                     libraryViewModel.remove(book)
+                },
+                onFreePodcast = { source ->
+                    onInteraction()
+                    libraryViewModel.freePodcast(source)
+                },
+                onBorrowPodcast = { source ->
+                    onInteraction()
+                    libraryViewModel.borrowPodcast(source)
+                },
+                onReturnPodcast = { source ->
+                    onInteraction()
+                    libraryViewModel.returnPodcast(source)
                 },
                 onBrowse = ::onInteraction,
                 onClose = {

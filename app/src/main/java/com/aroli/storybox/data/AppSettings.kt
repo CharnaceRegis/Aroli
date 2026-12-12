@@ -51,7 +51,8 @@ class AppSettings(private val context: Context) {
         val DAILY_LIMIT_MINUTES = intPreferencesKey("daily_limit_minutes")  // 0 = unlimited
         val LISTENED_DATE = stringPreferencesKey("listened_date")
         val LISTENED_MS = longPreferencesKey("listened_ms")
-        val HIDDEN_PODCASTS = stringSetPreferencesKey("hidden_podcasts")
+        val HIDDEN_PODCASTS = stringSetPreferencesKey("hidden_podcasts")  // Lu une fois, pour la migration vers BORROWED_PODCASTS
+        val BORROWED_PODCASTS = stringSetPreferencesKey("borrowed_podcasts")  // Adresses ; absent : pas encore migré
         val CONTENT_FILTER = stringPreferencesKey("content_filter")  // Absent : tout afficher
         val PODCASTS_ENABLED = booleanPreferencesKey("podcasts_enabled")  // Off by default
         val READ_CHAPTERS = stringSetPreferencesKey("read_chapters")
@@ -174,14 +175,14 @@ class AppSettings(private val context: Context) {
         }
     }
 
-    /** On mémorise les décochés : un podcast ajouté plus tard s'affiche d'office. */
+    /** Les émissions décochées avant l'emprunt : elles ne servent plus qu'à la migration. */
     val hiddenPodcasts: Flow<Set<String>> = context.dataStore.data.map { it[Keys.HIDDEN_PODCASTS].orEmpty() }
 
-    suspend fun setPodcastShown(id: String, shown: Boolean) {
-        context.dataStore.edit {
-            val hidden = it[Keys.HIDDEN_PODCASTS].orEmpty()
-            it[Keys.HIDDEN_PODCASTS] = if (shown) hidden - id else hidden + id
-        }
+    /** `null` tant que rien n'est enregistré : la migration se fait à la lecture (voir `borrowedSources`). */
+    val borrowedPodcasts: Flow<Set<String>?> = context.dataStore.data.map { it[Keys.BORROWED_PODCASTS] }
+
+    suspend fun setBorrowedPodcasts(urls: Set<String>) {
+        context.dataStore.edit { it[Keys.BORROWED_PODCASTS] = urls }
     }
 
     suspend fun setPodcastsEnabled(enabled: Boolean) {

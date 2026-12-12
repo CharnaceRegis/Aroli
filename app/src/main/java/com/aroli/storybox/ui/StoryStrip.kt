@@ -5,7 +5,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -45,8 +44,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -62,6 +65,7 @@ import com.aroli.storybox.data.ContentFilter
 import com.aroli.storybox.data.StoryItem
 import com.aroli.storybox.data.listenedSeconds
 import kotlinx.coroutines.delay
+import kotlin.random.Random
 
 private val CardWidth = 140.dp
 private val SidePadding = 24.dp
@@ -107,6 +111,8 @@ internal fun StoryStrip(
         -((LocalConfiguration.current.screenWidthDp.dp - CardWidth) / 2 - SidePadding).roundToPx()
     }
     val listState = rememberLazyListState(currentIndex.coerceAtLeast(0), centering)
+    val liseret = painterResource(id = R.drawable.aroli_liseret)
+    val liseretOverflow = with(LocalDensity.current) { 12.dp.toPx() }
     LaunchedEffect(listState.isScrollInProgress) { onBrowse() }
     // Au changement de filtre, retour au début : sinon la liste reste accrochée à la vignette
     // qu'on regardait et celles qui reviennent se rangent hors de l'écran, à gauche.
@@ -158,7 +164,10 @@ internal fun StoryStrip(
     Column(modifier = Modifier.fillMaxSize().padding(top = 64.dp)) {
         Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
             // Exclusifs : un LazyRow vide plein écran, posé par-dessus, avalerait les taps du bouton.
-            if (emptyHome != null) EmptyHomeHint(emptyHome, onPickFolder) else LazyRow(
+            if (emptyHome != null) {
+                Starfield(Modifier.fillMaxSize().alpha(0.55f), EmptyHomeStars)
+                EmptyHomeHint(emptyHome, onPickFolder)
+            } else LazyRow(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(horizontal = SidePadding),
@@ -168,7 +177,6 @@ internal fun StoryStrip(
                 itemsIndexed(stories, key = { _, story -> story.id }) { index, story ->
                     val current = index == currentIndex
                     Card(
-                        border = if (current) BorderStroke(3.dp, MaterialTheme.colorScheme.primary) else null,
                         modifier = Modifier.animateItem().width(CardWidth).heightIn(max = 200.dp).fillMaxHeight()
                             .graphicsLayer {
                                 val rank = (index - listState.firstVisibleItemIndex).coerceIn(0, POP_LAST_RANK)
@@ -176,6 +184,13 @@ internal fun StoryStrip(
                                 alpha = (2f * t).coerceAtMost(1f)
                                 scaleX = 0.5f + 0.5f * PopEasing.transform(t)
                                 scaleY = scaleX
+                            }
+                            // Le liseret déborde un peu de la carte : ses feuilles chevauchent le bord.
+                            .drawWithContent {
+                                drawContent()
+                                if (current) translate(-liseretOverflow, -liseretOverflow) {
+                                    with(liseret) { draw(Size(size.width + 2 * liseretOverflow, size.height + 2 * liseretOverflow)) }
+                                }
                             }
                             .combinedClickable(
                                 onClick = { if (story.isFolder) onOpenFolder(story) else onSelect(index) },
@@ -309,25 +324,25 @@ private fun CornerBadge(text: String, modifier: Modifier) {
     )
 }
 
+// Ciel de l'accueil vide : positions tirées une fois (graine fixe), comme les réglages parents.
+private val EmptyHomeStars = Random(5).let { random ->
+    List(26) { Star(random.nextFloat(), random.nextFloat(), 2.5f + random.nextFloat() * 4f, random.nextFloat() * 6.28f) }
+}
+
 /** Accueil vide : une invitation aux parents, centrée, douce (pas une erreur donc pas de rouge). */
 @Composable
 private fun EmptyHomeHint(kind: EmptyHome, onPickFolder: () -> Unit) {
     val text = when (kind) {
         EmptyHome.CHOOSE_FOLDER ->
-            "Parents : choisissez le dossier de la boîte (Documents convient, ou créez-en un), où déposer les livres et les podcasts."
+            "Parents : choisissez le dossier de la boîte (Documents convient, ou créez-en un), où déposer les livres et les podcasts. En attendant, la bibliothèque (en bas) propose des podcasts."
         EmptyHome.FILL_FOLDER ->
-            "Parents : déposez des livres et des podcasts dans le dossier choisi, ou connectez la bibliothèque Koofr dans les réglages ⚙."
+            "Parents : déposez des livres et des podcasts dans le dossier choisi, ou connectez la bibliothèque Koofr dans les réglages ⚙. En attendant, la bibliothèque (en bas) propose des podcasts."
     }
     Column(
         modifier = Modifier.widthIn(max = 640.dp).padding(horizontal = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Image(
-            painter = painterResource(id = R.drawable.aroli_accueil_vide),
-            contentDescription = null,
-            modifier = Modifier.size(72.dp).clip(CircleShape),
-        )
         Text(
             text = "Pas encore d'histoires",
             style = MaterialTheme.typography.headlineSmall,
