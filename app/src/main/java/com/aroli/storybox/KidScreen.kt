@@ -2,6 +2,7 @@ package com.aroli.storybox
 
 import androidx.compose.runtime.Composable
 import com.aroli.storybox.data.ContentFilter
+import com.aroli.storybox.data.emptyHome
 import com.aroli.storybox.player.PlayerUiState
 import com.aroli.storybox.player.PlayerViewModel
 import com.aroli.storybox.ui.StoryBoxScreen
@@ -21,6 +22,7 @@ fun KidScreen(
     onFilterChange: (ContentFilter?) -> Unit,
     onOpenLibrary: (() -> Unit)?,
     onOpenInfo: () -> Unit,
+    onPickFolder: () -> Unit,
 ) {
     // La pastille ne reflète que l'élément affiché, pas un son resté d'un autre dossier.
     val isShownItemLoaded = uiState.loadedId == uiState.stories.getOrNull(uiState.currentIndex)?.id
@@ -40,6 +42,15 @@ fun KidScreen(
         readIds = readIds,
         revealed = revealed,
         unavailableMessage = uiState.unavailableMessage,
+        emptyHome = emptyHome(
+            folderChosen = settings.folderUri != null,
+            hasStories = uiState.stories.isNotEmpty() || uiState.canNavigateBack,
+            hasError = uiState.unavailableMessage != null,
+        ),
+        onPickFolder = {
+            onInteraction()
+            onPickFolder()
+        },
         isPlaying = uiState.isPlaying && isShownItemLoaded,
         isBuffering = uiState.isBuffering && isShownItemLoaded,
         downloadingId = uiState.downloadingId,

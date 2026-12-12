@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.Image
 import com.aroli.storybox.data.ContentFilter
+import com.aroli.storybox.data.EmptyHome
 import com.aroli.storybox.data.canFilter
 import com.aroli.storybox.data.visibleStories
 import com.aroli.storybox.data.StoryItem
@@ -55,6 +56,8 @@ fun StoryBoxScreen(
     currentIndex: Int,
     readIds: Set<String>,
     unavailableMessage: String? = null,
+    emptyHome: EmptyHome? = null,
+    onPickFolder: () -> Unit = {},
     isPlaying: Boolean = false,
     isBuffering: Boolean = false,
     downloadingId: String? = null,
@@ -98,7 +101,9 @@ fun StoryBoxScreen(
                 isBuffering = isBuffering,
                 downloadingId = downloadingId,
                 downloadPercent = downloadPercent,
-                message = unavailableMessage ?: "Aucune histoire".takeIf { stories.isEmpty() },
+                message = unavailableMessage,
+                emptyHome = emptyHome,
+                onPickFolder = onPickFolder,
                 onSelect = { onSelectEpisode(visible[it].index) },
                 positionMs = positionMs,
                 savedPositions = savedPositions,

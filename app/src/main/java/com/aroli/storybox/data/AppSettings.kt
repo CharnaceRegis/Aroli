@@ -62,7 +62,7 @@ class AppSettings(private val context: Context) {
     }
 
     val mode: Flow<ContentMode> = context.dataStore.data.map { prefs ->
-        prefs[Keys.MODE]?.let { runCatching { ContentMode.valueOf(it) }.getOrNull() } ?: ContentMode.WEB
+        prefs[Keys.MODE]?.let { runCatching { ContentMode.valueOf(it) }.getOrNull() } ?: ContentMode.LOCAL
     }
 
     /** Chapitres de livres écoutés jusqu'au bout. */
