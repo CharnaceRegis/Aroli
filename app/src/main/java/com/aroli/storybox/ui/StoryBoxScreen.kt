@@ -222,7 +222,8 @@ internal fun DownloadButton(done: Boolean, percent: Int?, busy: Boolean, onDownl
         else -> Icon(
             painter = painterResource(R.drawable.ic_download),
             contentDescription = "Télécharger",
-            tint = MaterialTheme.colorScheme.primary.copy(alpha = if (busy) 0.35f else 1f),
+            // Ivoire, comme la flèche retour.
+            tint = Ivory.copy(alpha = if (busy) 0.35f else 1f),
             modifier = modifier.clickable(onClick = onDownload),
         )
     }

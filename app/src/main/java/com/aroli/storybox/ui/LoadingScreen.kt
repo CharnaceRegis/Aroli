@@ -91,7 +91,7 @@ fun LoadingScreen() {
                 val halo = 145.dp.toPx()
                 drawCircle(
                     brush = Brush.radialGradient(
-                        0.6f to Ivory.copy(alpha = 0.3f),
+                        0.6f to Ivory.copy(alpha = 0.12f),
                         1f to Color.Transparent,
                         center = center,
                         radius = halo,
