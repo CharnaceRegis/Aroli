@@ -136,6 +136,39 @@ internal fun libraryListing(code: Int, body: String?, folder: HttpUrl): LibraryL
     else -> LibraryListing.Failed(code)
 }
 
+/** Ce que Koofr répond à la lecture de podcasts.txt, à la racine de aroli/. */
+sealed interface CatalogueResponse {
+    data class Found(val text: String) : CatalogueResponse
+    data object Missing : CatalogueResponse
+    data class Failed(val message: String) : CatalogueResponse
+}
+
+internal const val MAX_CATALOGUE_BYTES = 64L * 1024
+
+internal fun catalogueResponse(code: Int, body: String?): CatalogueResponse = when (code) {
+    200 -> body?.let { CatalogueResponse.Found(it) }
+        ?: CatalogueResponse.Failed("podcasts.txt de Koofr trop gros ou illisible")
+    404 -> CatalogueResponse.Missing
+    401, 403 -> CatalogueResponse.Failed(libraryMessage(LibraryListing.BadCredentials))
+    else -> CatalogueResponse.Failed(libraryMessage(LibraryListing.Failed(code)))
+}
+
+/** Lit podcasts.txt sur Koofr : le mot de passe passe par [libraryRequest], comme pour les livres. */
+suspend fun fetchCatalogue(credentials: LibraryCredentials): CatalogueResponse = withContext(Dispatchers.IO) {
+    val url = LIBRARY_URL.newBuilder().addPathSegment("podcasts.txt").build()
+    val request = libraryRequest(url, credentials).build()
+    try {
+        libraryClient.newCall(request).execute().use { response ->
+            // La taille se mesure à la lecture : Content-Length peut manquer ou mentir.
+            val source = response.body?.source()?.takeIf { response.code == 200 }
+            val body = source?.takeUnless { it.request(MAX_CATALOGUE_BYTES + 1) }?.readUtf8()
+            catalogueResponse(response.code, body)
+        }
+    } catch (e: IOException) {
+        CatalogueResponse.Failed(shelfMessage(LibraryListing.NoNetwork))
+    }
+}
+
 /** Ce que le menu parent affiche après « Tester la connexion ». */
 fun libraryMessage(listing: LibraryListing): String = when (listing) {
     is LibraryListing.Success -> {

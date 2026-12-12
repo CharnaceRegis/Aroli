@@ -14,6 +14,7 @@ import com.aroli.storybox.data.LibraryListing
 import com.aroli.storybox.data.NotEnoughSpaceException
 import com.aroli.storybox.data.PodcastSource
 import com.aroli.storybox.data.STARTER_PODCASTS
+import com.aroli.storybox.data.CatalogueResponse
 import com.aroli.storybox.data.bookFiles
 import com.aroli.storybox.data.bookUrl
 import com.aroli.storybox.data.borrowBook
@@ -22,6 +23,8 @@ import com.aroli.storybox.data.borrow
 import com.aroli.storybox.data.catalogue
 import com.aroli.storybox.data.cleanTitle
 import com.aroli.storybox.data.coverName
+import com.aroli.storybox.data.fetchCatalogue
+import com.aroli.storybox.data.knownPodcasts
 import com.aroli.storybox.data.episodesSize
 import com.aroli.storybox.data.freeEpisodes
 import com.aroli.storybox.data.libraryRequest
@@ -77,6 +80,7 @@ data class LibraryUiState(
     val configured: Boolean = false,  // compte Koofr et dossier : sinon l'onglet Livres invite à les régler
     val podcasts: List<PodcastEntry> = emptyList(),
     val borrowedPodcasts: Set<String> = emptySet(),  // adresses des émissions à l'accueil
+    val podcastMessage: String? = null,  // Koofr n'a pas pu donner le catalogue
 )
 
 /** La bibliothèque vit hors de l'écran : un téléchargement continue si on le quitte. */
@@ -108,10 +112,10 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     fun open() {
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
-            _state.update { it.copy(loading = true, message = null) }
+            _state.update { it.copy(loading = true, message = null, podcastMessage = null) }
             val folder = settings.folderUri.first()
             val account = settings.libraryCredentials()
-            readPodcasts(folder)
+            readPodcasts(folder, account?.let { fetchCatalogue(it) })
             _state.update { it.copy(configured = folder != null && account != null) }
             if (folder != null && account != null) {
                 val box = FolderBookStorage(getApplication(), Uri.parse(folder))
@@ -124,17 +128,21 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    /** Le catalogue : podcasts.txt du dossier, sinon les trois émissions d'origine ; les empruntées s'y ajoutent. */
-    private suspend fun readPodcasts(folder: String?) {
+    /**
+     * Le catalogue : podcasts.txt de Koofr ; sans ce fichier, celui du dossier, sinon les trois
+     * émissions d'origine. Les empruntées s'y ajoutent toujours.
+     */
+    private suspend fun readPodcasts(folder: String?, online: CatalogueResponse?) {
         withContext(Dispatchers.IO) {
             val context = getApplication<Application>()
             val directory = context.podcastDirectory
             val borrowed = context.homePodcasts(settings.readInitialSettings())
-            val known = podcastSources(context, folder, STARTER_PODCASTS)
+            val catalogue = knownPodcasts(online, podcastSources(context, folder, STARTER_PODCASTS))
+            val known = catalogue.sources
             // Un podcast ajouté prend le titre de son flux : le tri se fait sur le nom final.
             fun named(list: List<PodcastSource>) = list.map { it.copy(name = podcastName(directory, it)) }
             val entries = catalogue(named(known), named(borrowed)).map { PodcastEntry(it, readFeed(directory, it)?.imageUrl, episodesSize(directory, it.id)) }
-            _state.update { it.copy(podcasts = entries, borrowedPodcasts = borrowed.map { s -> s.url }.toSet()) }
+            _state.update { it.copy(podcasts = entries, borrowedPodcasts = borrowed.map { s -> s.url }.toSet(), podcastMessage = catalogue.message) }
         }
     }
 

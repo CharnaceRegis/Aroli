@@ -110,13 +110,13 @@ dans le téléphone ni passer par adb.
 **Quoi** : à l'ouverture de la bibliothèque, lecture de `podcasts.txt` à la racine de `aroli/` sur Koofr (borné à 64 Ko, https seulement, 100 émissions). Fonction pure `catalogue(response, fallback)` : fichier absent (404) → catalogue local ou intégré ; réponse en erreur ou illisible → seulement les empruntées, avec un message sous les cartes comme pour les livres ; fichier lu → son contenu. Une émission empruntée que le parent retire ensuite de `podcasts.txt` reste affichée, donc retirable.
 
 **Acceptance criteria** :
-- [ ] Catalogue : fichier lu → ses émissions ; 404 → repli local ou intégré ; erreur ou texte sans adresse valide → seulement les empruntées et un message → unit : `PodcastBorrowTest.kt`
-- [ ] Une adresse non https ou une ligne illisible du fichier Koofr est ignorée → unit : `PodcastListTest.kt`
-- [ ] Un `podcasts.txt` posé sur Koofr apparaît dans l'onglet à l'ouverture suivante de la bibliothèque, sans rien copier dans le téléphone → manuel : écran Android, vérifié sur l'émulateur
-- [ ] Sans `podcasts.txt` sur Koofr, l'onglet montre les 3 émissions Radio France en dur → manuel : écran Android, vérifié sur l'émulateur
-- [ ] Koofr injoignable (Wi-Fi coupé) : l'onglet montre les empruntées et un message, sans planter → manuel : écran Android, vérifié sur l'émulateur
-- [ ] Le README décrit `podcasts.txt` sur Koofr (racine de `aroli/`, `adresse [nom]`, 100 émissions) et l'onglet Podcasts de la bibliothèque → manuel : relecture du README (pas de test possible sur de la prose)
-- [ ] Le mot de passe n'est envoyé qu'à l'hôte Koofr déjà utilisé par la bibliothèque → manuel : lecture du diff, `libraryRequest` seul construit la requête
+- [x] Catalogue : fichier lu → ses émissions ; 404 → repli local ou intégré ; erreur ou texte sans adresse valide → seulement les empruntées et un message → unit : `PodcastBorrowTest.kt`
+- [x] Une adresse non https ou une ligne illisible du fichier Koofr est ignorée → unit : `PodcastListTest.kt`
+- [x] Un `podcasts.txt` posé sur Koofr apparaît dans l'onglet à l'ouverture suivante de la bibliothèque, sans rien copier dans le téléphone → manuel : écran Android, vérifié sur l'émulateur
+- [x] Sans `podcasts.txt` sur Koofr, l'onglet montre les 3 émissions Radio France en dur → manuel : écran Android, vérifié sur l'émulateur
+- [x] Koofr injoignable (Wi-Fi coupé) : l'onglet montre les empruntées et un message, sans planter → manuel : écran Android, vérifié sur l'émulateur
+- [x] Le README décrit `podcasts.txt` sur Koofr (racine de `aroli/`, `adresse [nom]`, 100 émissions) et l'onglet Podcasts de la bibliothèque → manuel : relecture du README (pas de test possible sur de la prose)
+- [x] Le mot de passe n'est envoyé qu'à l'hôte Koofr déjà utilisé par la bibliothèque → manuel : lecture du diff, `libraryRequest` seul construit la requête
 
 **Done quand** : build release signé installé, un `podcasts.txt` de test posé sur Koofr lu par la boîte.
 

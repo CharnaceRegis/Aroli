@@ -422,4 +422,13 @@ class LibraryTest {
 
         assertEquals(listOf("Disparu"), borrowedOnly(listOf("qui : quoi?"), folders))
     }
+
+    @Test
+    fun `la réponse de Koofr à podcasts_txt devient un catalogue, un repli ou une erreur`() {
+        assertEquals(CatalogueResponse.Found("x"), catalogueResponse(200, "x"))
+        assertEquals(CatalogueResponse.Missing, catalogueResponse(404, null))
+        assertTrue(catalogueResponse(200, null) is CatalogueResponse.Failed)  // trop gros
+        assertTrue(catalogueResponse(401, null) is CatalogueResponse.Failed)
+        assertTrue(catalogueResponse(500, null) is CatalogueResponse.Failed)
+    }
 }

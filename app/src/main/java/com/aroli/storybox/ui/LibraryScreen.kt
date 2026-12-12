@@ -139,7 +139,8 @@ internal fun LibraryScreen(
                 }
             }
             val message = when {
-                tab != LibraryTab.BOOKS || !state.configured -> null
+                tab == LibraryTab.PODCASTS -> state.podcastMessage
+                !state.configured -> null
                 !state.canWrite && !state.loading -> "Un adulte doit rechoisir le dossier dans le menu parent"
                 else -> state.message
             }

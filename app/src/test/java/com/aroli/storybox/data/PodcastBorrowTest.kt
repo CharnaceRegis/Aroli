@@ -1,6 +1,8 @@
 package com.aroli.storybox.data
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -82,5 +84,50 @@ class PodcastBorrowTest {
     @Test
     fun `les trois émissions de départ sont celles de Radio France`() {
         assertEquals(listOf("odyssees", "frissons", "professeur-caillou"), STARTER_PODCASTS.map { it.id })
+    }
+
+    private val fallback = STARTER_PODCASTS
+
+    @Test
+    fun `fichier Koofr lu, ses émissions remplacent le repli`() {
+        val response = CatalogueResponse.Found("https://example.org/a Alpha\nhttps://example.org/b")
+
+        val known = knownPodcasts(response, fallback)
+
+        assertEquals(listOf("Alpha", "example.org"), known.sources.map { it.name })
+        assertNull(known.message)
+    }
+
+    @Test
+    fun `fichier Koofr absent ou pas de compte, repli local ou intégré sans message`() {
+        for (response in listOf(CatalogueResponse.Missing, null)) {
+            val known = knownPodcasts(response, fallback)
+
+            assertSame(fallback, known.sources)
+            assertNull(known.message)
+        }
+    }
+
+    @Test
+    fun `Koofr en erreur, aucune émission du catalogue et un message`() {
+        val known = knownPodcasts(CatalogueResponse.Failed("Pas de Wi-Fi"), fallback)
+
+        assertTrue(known.sources.isEmpty())
+        assertEquals("Pas de Wi-Fi", known.message)
+    }
+
+    @Test
+    fun `fichier Koofr sans adresse valide, aucune émission et un message`() {
+        val known = knownPodcasts(CatalogueResponse.Found("http://example.org/a\n# rien\n"), fallback)
+
+        assertTrue(known.sources.isEmpty())
+        assertNotNull(known.message)
+    }
+
+    @Test
+    fun `le catalogue Koofr est limité à cent émissions`() {
+        val text = (1..150).joinToString("\n") { "https://example.org/$it" }
+
+        assertEquals(MAX_CATALOGUE, knownPodcasts(CatalogueResponse.Found(text), fallback).sources.size)
     }
 }

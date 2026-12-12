@@ -32,3 +32,23 @@ fun unborrow(borrowed: Set<String>, url: String): Set<String> = borrowed - url
 /** Ce que montre l'onglet Podcasts : le catalogue et les empruntées qui n'y sont plus, par nom. */
 fun catalogue(known: List<PodcastSource>, borrowed: List<PodcastSource>): List<PodcastSource> =
     (known + borrowed).distinctBy { it.url }.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
+
+/** Plafond du catalogue de Koofr : large, car l'accueil, lui, ne garde que [MAX_BORROWED] émissions. */
+const val MAX_CATALOGUE = 100
+
+/** Le catalogue proposé, et le message à montrer sous les cartes quand Koofr n'a pas pu le donner. */
+class KnownPodcasts(val sources: List<PodcastSource>, val message: String?)
+
+/**
+ * Le catalogue selon Koofr : [response] null (pas de compte) ou fichier absent, on garde [fallback] ;
+ * erreur ou fichier sans adresse valide, rien (seules les empruntées restent) et un message ;
+ * sinon le contenu du fichier. Une panne ne doit pas montrer un catalogue différent du vrai.
+ */
+fun knownPodcasts(response: CatalogueResponse?, fallback: List<PodcastSource>): KnownPodcasts = when (response) {
+    null, CatalogueResponse.Missing -> KnownPodcasts(fallback, null)
+    is CatalogueResponse.Failed -> KnownPodcasts(emptyList(), response.message)
+    is CatalogueResponse.Found -> parsePodcastList(response.text, MAX_CATALOGUE).let {
+        if (it.isEmpty()) KnownPodcasts(emptyList(), "Aucune adresse valide dans podcasts.txt de Koofr")
+        else KnownPodcasts(it, null)
+    }
+}

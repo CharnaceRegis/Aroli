@@ -53,7 +53,11 @@ Désactivés par défaut : aucune requête réseau tant que le parent ne les a p
 
 Dans l'onglet Podcasts de la bibliothèque, l'enfant emprunte une émission : elle apparaît à l'accueil avec tous ses épisodes, qui s'écoutent en ligne ou se téléchargent pour l'écoute hors ligne. En retirant l'émission, il garde les épisodes déjà téléchargés. Le bouton « Libérer » d'une émission efface ses épisodes pour rendre de la place ; les positions d'écoute restent.
 
-Pour proposer ses propres flux, poser un fichier `podcasts.txt` à la racine du dossier : une adresse `https` par ligne, 30 au maximum, le reste est ignoré. Cette liste **remplace** les émissions fournies dans l'onglet Podcasts.
+Pour proposer ses propres émissions, poser un fichier `podcasts.txt` à la racine du dossier `aroli/` de Koofr : une adresse `https` par ligne, suivie d'un nom facultatif (`https://exemple.org/flux.xml Mon émission`), 100 émissions au maximum, le reste est ignoré. La bibliothèque le relit à chaque ouverture : rien à copier dans le téléphone. Cette liste **remplace** les émissions fournies.
+
+- Sans `podcasts.txt` sur Koofr, la bibliothèque propose celui du dossier du téléphone (mêmes règles, 30 émissions), sinon les trois émissions fournies.
+- Si Koofr ne répond pas, l'onglet ne montre que les émissions déjà empruntées, avec un message.
+- Une émission empruntée que le parent retire ensuite de `podcasts.txt` reste à l'accueil jusqu'à ce que l'enfant la retire. L'accueil garde 30 émissions empruntées au plus.
 
 ## Construire
 
