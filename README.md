@@ -59,6 +59,8 @@ Pour proposer ses propres émissions, poser un fichier `podcasts.txt` à la raci
 
 Fichier texte (UTF-8), une émission par ligne : l'adresse du flux RSS, puis un nom facultatif séparé par un espace.
 
+Le menu parent, carte « Podcasts », propose « Enregistrer un exemple de podcasts.txt » : il écrit ce fichier, avec les trois émissions fournies, à l'endroit choisi, prêt à être modifié puis posé sur Koofr.
+
 ```
 https://exemple.org/flux-histoires.xml Histoires du soir
 https://exemple.org/sciences.xml

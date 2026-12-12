@@ -40,6 +40,23 @@ fun parsePodcastList(text: String, limit: Int = MAX_LISTED): List<PodcastSource>
         }
         .toList()
 
+/** Nom du fichier proposé par le bouton d'exemple des réglages parents. */
+const val PODCASTS_SAMPLE_NAME = LIST_NAME
+
+/**
+ * Un podcasts.txt prêt à l'emploi : le format en commentaires, puis les trois émissions fournies
+ * (la liste du fichier remplace les émissions fournies, autant qu'il les reprenne).
+ */
+fun podcastsSample(): String = buildString {
+    appendLine("# Une émission par ligne : l'adresse https du flux RSS, puis un nom facultatif.")
+    appendLine("# Les lignes qui commencent par # sont ignorées.")
+    appendLine("# Ce fichier remplace les émissions fournies : garder celles qu'on veut.")
+    appendLine("# Pour en ajouter une, copier sa ligne ci-dessous, par exemple :")
+    appendLine("# https://exemple.org/mon-flux.xml Mon émission")
+    appendLine()
+    STARTER_PODCASTS.forEach { appendLine("${it.url} ${it.name}") }
+}
+
 /** La liste de podcasts.txt, à la racine du dossier choisi ; sans ce fichier, [fallback]. */
 fun podcastSources(
     context: Context,

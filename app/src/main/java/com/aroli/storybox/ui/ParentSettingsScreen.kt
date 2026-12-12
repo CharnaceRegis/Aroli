@@ -3,6 +3,8 @@ package com.aroli.storybox.ui
 import android.app.Activity
 import android.content.pm.ActivityInfo
 import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -60,6 +62,8 @@ import androidx.compose.ui.unit.sp
 import com.aroli.storybox.data.ContentMode
 import com.aroli.storybox.data.LibraryCheck
 import com.aroli.storybox.data.ListeningHours
+import com.aroli.storybox.data.PODCASTS_SAMPLE_NAME
+import com.aroli.storybox.data.podcastsSample
 import kotlinx.coroutines.launch
 
 /** Écran « Réglages parents », protégé par le code. */
@@ -185,6 +189,7 @@ fun ParentSettingsScreen(
                 SettingRow(R.drawable.ic_set_headphones, "Podcasts pour enfants") {
                     Switch(checked = podcastsEnabled, onCheckedChange = onPodcastsEnabledChange, colors = parentSwitchColors())
                 }
+                SampleButton()
             }
 
             // Mise en veille
@@ -336,6 +341,21 @@ private fun ChangeCodeDialog(onConfirm: (String) -> Unit, onDismiss: () -> Unit)
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Annuler") } },
     )
+}
+
+/** Enregistre un podcasts.txt d'exemple à l'endroit choisi : le parent le modifie, puis le pose sur Koofr. */
+@Composable
+private fun SampleButton() {
+    val context = LocalContext.current
+    var message by remember { mutableStateOf<String?>(null) }
+    val create = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        message = runCatching {
+            context.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(podcastsSample().toByteArray()) }
+        }.fold({ "Exemple enregistré." }, { "Enregistrement impossible." })
+    }
+    TileButton("Enregistrer un exemple de podcasts.txt", onClick = { create.launch(PODCASTS_SAMPLE_NAME) })
+    message?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
 }
 
 /** Compte Koofr de la bibliothèque en ligne. Le mot de passe enregistré n'est jamais réaffiché. */
