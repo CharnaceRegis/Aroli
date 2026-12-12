@@ -47,3 +47,6 @@ https://api.octopus.saooti.com/rss/emission/16790.rss
 
 # ASKIP c'est les vacances !
 https://api.octopus.saooti.com/rss/emission/14557.rss
+
+# Les Émotions : petite musique du dedans
+https://radiofrance-podcast.net/podcast09/podcast_2b6846b9-6392-4080-90c3-3d8e65e1b126.xml
