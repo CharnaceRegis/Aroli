@@ -2,7 +2,7 @@
 assignee: CRegis
 created: 2026-12-11
 sensible: non
-status: in-progress
+status: implemented
 feature: reglages-parents
 adr: —
 chantier: —
@@ -128,3 +128,6 @@ Maquette : `~/Downloads/Gemini_Generated_Image_abhr13abhr13abhr.jpeg` (non versi
 - `Slider(thumb = …)` est expérimental en material3 1.3.0 : `@OptIn(ExperimentalMaterial3Api::class)`.
 - Les `AlertDialog` (code, kiosque, plages) héritent bien du thème ivoire local.
 - Demander l'accès au stockage : l'appli utilise le sélecteur de dossier SAF, sans permission manifeste ; un sélecteur lancé au premier démarrage reste à faire (tâche séparée).
+
+### Clôture
+- Plan clos à la demande de l'utilisateur ; `/df-review` non lancé.
