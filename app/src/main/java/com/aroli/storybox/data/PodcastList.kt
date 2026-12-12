@@ -40,8 +40,12 @@ fun parsePodcastList(text: String, limit: Int = MAX_LISTED): List<PodcastSource>
         }
         .toList()
 
-/** La liste de podcasts.txt, à la racine du dossier choisi ; sans ce fichier, les podcasts d'origine. */
-fun podcastSources(context: Context, folderUri: String?): List<PodcastSource> {
+/** La liste de podcasts.txt, à la racine du dossier choisi ; sans ce fichier, [fallback]. */
+fun podcastSources(
+    context: Context,
+    folderUri: String?,
+    fallback: List<PodcastSource> = PODCAST_SOURCES,
+): List<PodcastSource> {
     // Fichier absent, illisible ou accès au dossier perdu : l'appli doit continuer sans lui.
     return runCatching {
         val tree = Uri.parse(folderUri!!)
@@ -66,7 +70,7 @@ fun podcastSources(context: Context, folderUri: String?): List<PodcastSource> {
             }
             parsePodcastList(String(buffer, 0, length))
         }
-    }.getOrDefault(PODCAST_SOURCES)
+    }.getOrDefault(fallback)
 }
 
 /** Un podcast ajouté prend le titre de son flux, une fois celui-ci reçu. */

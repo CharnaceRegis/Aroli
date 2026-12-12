@@ -175,15 +175,8 @@ class AppSettings(private val context: Context) {
         }
     }
 
-    /** On mémorise les décochés : un podcast ajouté plus tard s'affiche d'office. */
+    /** Les émissions décochées avant l'emprunt : elles ne servent plus qu'à la migration. */
     val hiddenPodcasts: Flow<Set<String>> = context.dataStore.data.map { it[Keys.HIDDEN_PODCASTS].orEmpty() }
-
-    suspend fun setPodcastShown(id: String, shown: Boolean) {
-        context.dataStore.edit {
-            val hidden = it[Keys.HIDDEN_PODCASTS].orEmpty()
-            it[Keys.HIDDEN_PODCASTS] = if (shown) hidden - id else hidden + id
-        }
-    }
 
     /** `null` tant que rien n'est enregistré : la migration se fait à la lecture (voir `borrowedSources`). */
     val borrowedPodcasts: Flow<Set<String>?> = context.dataStore.data.map { it[Keys.BORROWED_PODCASTS] }

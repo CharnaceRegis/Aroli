@@ -10,7 +10,6 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.lifecycleScope
 import com.aroli.storybox.data.AppSettings
 import com.aroli.storybox.data.GitHubContentRepository
-import com.aroli.storybox.data.PodcastSource
 import com.aroli.storybox.data.StoryItem
 import com.aroli.storybox.data.checkLibraryAccount
 import com.aroli.storybox.data.listLibrary
@@ -25,7 +24,6 @@ fun ParentMenu(
     appSettings: AppSettings,
     settings: CurrentSettings,
     listenedMs: Long,
-    podcasts: List<PodcastSource>,
     onPickFolder: () -> Unit,
     onReload: () -> Unit,
     onManageStories: () -> Unit,
@@ -74,9 +72,6 @@ fun ParentMenu(
         contentUrl = settings.contentUrl,
         onContentUrlChange = { save { setContentUrl(it) } },
         podcastsEnabled = settings.podcastsEnabled,
-        hiddenPodcasts = settings.hiddenPodcasts,
-        podcasts = podcasts,
-        onPodcastShownChange = { id, shown -> save { setPodcastShown(id, shown) } },
         onPodcastsEnabledChange = { save { setPodcastsEnabled(it) } },
         libraryEmail = settings.libraryEmail,
         libraryConfigured = settings.libraryConfigured,

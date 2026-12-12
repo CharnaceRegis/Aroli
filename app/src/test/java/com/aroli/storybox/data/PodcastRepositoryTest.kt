@@ -27,7 +27,10 @@ class PodcastRepositoryTest {
         override suspend fun resolvePlayableUri(item: StoryItem) = "résolu:${item.id}"
     }
 
-    private fun repository() = PodcastRepository(stories, null, temp.root)
+    private val odyssees = PodcastSource("odyssees", "https://example.org/rss")
+
+    private fun repository(borrowed: List<PodcastSource> = listOf(odyssees)) =
+        PodcastRepository(stories, null, temp.root) { borrowed }
 
     @Test
     fun `un flux illisible ou vide ne remplace pas le cache`() {
@@ -55,6 +58,13 @@ class PodcastRepositoryTest {
     @Test
     fun `sans cache, l'accueil ne contient que les histoires`() = runBlocking {
         assertEquals(listOf(story), repository().list())
+    }
+
+    @Test
+    fun `un flux en cache mais non emprunté n'apparaît pas à l'accueil`() = runBlocking {
+        saveFeedIfValid(feed, File(temp.root, "odyssees.xml"))
+
+        assertEquals(listOf(story), repository(borrowed = emptyList()).list())
     }
 
     @Test

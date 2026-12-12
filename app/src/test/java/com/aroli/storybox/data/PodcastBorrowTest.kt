@@ -67,4 +67,20 @@ class PodcastBorrowTest {
         assertEquals(borrowed, unborrow(borrowed, frissons.url))
         assertTrue(unborrow(borrowed, odyssees.url).isEmpty())
     }
+
+    @Test
+    fun `l'onglet trie par nom, ajoute les empruntées absentes et sans doublon`() {
+        val zebre = PodcastSource("zebre", "https://example.org/z", "zèbre")
+        val alpha = PodcastSource("alpha", "https://example.org/a", "Alpha")
+        val inconnue = PodcastSource("inconnue", "https://example.org/i", "Beta")
+
+        val list = catalogue(known = listOf(zebre, alpha), borrowed = listOf(alpha, inconnue))
+
+        assertEquals(listOf(alpha, inconnue, zebre), list)
+    }
+
+    @Test
+    fun `les trois émissions de départ sont celles de Radio France`() {
+        assertEquals(listOf("odyssees", "frissons", "professeur-caillou"), STARTER_PODCASTS.map { it.id })
+    }
 }

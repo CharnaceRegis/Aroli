@@ -24,7 +24,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
-import com.aroli.storybox.data.PodcastSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -96,9 +95,6 @@ fun ParentSettingsScreen(
     onContentUrlChange: (String) -> Unit,
     podcastsEnabled: Boolean,
     onPodcastsEnabledChange: (Boolean) -> Unit,
-    hiddenPodcasts: Set<String>,
-    podcasts: List<PodcastSource>,
-    onPodcastShownChange: (String, Boolean) -> Unit,
     libraryEmail: String,
     libraryConfigured: Boolean,
     onTestLibrary: suspend (email: String, password: String) -> LibraryCheck,
@@ -107,7 +103,6 @@ fun ParentSettingsScreen(
     var sleepTimeoutText by remember(sleepTimeoutMinutes) { mutableStateOf(sleepTimeoutMinutes.toString()) }
 
     var showWifi by remember { mutableStateOf(false) }
-    var showPodcasts by remember { mutableStateOf(false) }
     var confirmRemoveKiosk by remember { mutableStateOf(false) }
 
     // Le menu parent s'affiche en portrait ; le reste de l'appli reprend son orientation à la fermeture
@@ -185,31 +180,10 @@ fun ParentSettingsScreen(
 
             LibraryCard(libraryEmail, libraryConfigured, onTestLibrary)
 
-            // Podcasts : flux fixes, désactivés par défaut
+            // Podcasts : désactivés par défaut ; les émissions se choisissent dans la bibliothèque
             SettingsCard {
                 SettingRow(R.drawable.ic_set_headphones, "Podcasts pour enfants") {
                     Switch(checked = podcastsEnabled, onCheckedChange = onPodcastsEnabledChange, colors = parentSwitchColors())
-                }
-                if (podcastsEnabled) {
-                    val shownCount = podcasts.count { it.id !in hiddenPodcasts }
-                    DropdownChip("Émissions : $shownCount/${podcasts.size}", showPodcasts) { showPodcasts = !showPodcasts }
-                }
-                if (podcastsEnabled && showPodcasts) {
-                    podcasts.forEach { source ->
-                        val shown = source.id !in hiddenPodcasts
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .toggleable(value = shown, role = Role.Checkbox) { onPodcastShownChange(source.id, it) }
-                                .heightIn(min = 48.dp)
-                                .padding(start = 38.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(source.name, style = MaterialTheme.typography.bodyLarge)
-                            Checkbox(checked = shown, onCheckedChange = null, colors = parentCheckboxColors())
-                        }
-                    }
                 }
             }
 

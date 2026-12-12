@@ -40,7 +40,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.draw.alpha
@@ -233,33 +232,6 @@ internal fun TileButton(text: String, onClick: () -> Unit, modifier: Modifier = 
         border = BorderStroke(1.dp, ParentBorder),
     ) {
         Text(text, style = MaterialTheme.typography.bodyLarge)
-    }
-}
-
-/** Pastille qui déroule une liste (« Émissions : 16/16 ⌄ »). */
-@Composable
-internal fun DropdownChip(text: String, expanded: Boolean, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(14.dp)
-    Row(
-        modifier = Modifier
-            .clip(shape)
-            .background(ParentField)
-            .border(1.dp, ParentBorder, shape)
-            .clickable(onClick = onClick)
-            .heightIn(min = 44.dp)
-            .padding(horizontal = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(text, style = MaterialTheme.typography.bodyLarge)
-        Spacer(Modifier.width(8.dp))
-        Icon(
-            painter = painterResource(R.drawable.ic_set_expand),
-            contentDescription = null,
-            tint = ParentMuted,
-            modifier = Modifier
-                .size(20.dp)
-                .rotate(if (expanded) 180f else 0f),
-        )
     }
 }
 

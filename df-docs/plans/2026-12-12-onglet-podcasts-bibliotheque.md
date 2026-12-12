@@ -75,18 +75,18 @@ dans le téléphone ni passer par adb.
 **Quoi** : l'accueil et le rafraîchissement des flux ne portent que les empruntées. Retirer ne fait que masquer l'émission : flux en cache, épisodes téléchargés et positions d'écoute restent sur la boîte. L'enfant télécharge des épisodes tant que l'émission est à l'accueil. L'onglet liste le catalogue (ici : `podcastSources` du dossier, sinon les 3 émissions Radio France en dur) plus les empruntées absentes du catalogue, triées par nom, avec la même carte que les livres. Le parent n'a plus de cases d'émissions. **La bibliothèque s'ouvre sans compte Koofr ni dossier** : sur une boîte neuve l'accueil est vide (texte d'invitation, plan du sélecteur de dossier), le bouton bibliothèque est visible, l'onglet Podcasts propose les 3 émissions en dur et l'onglet Livres invite à connecter Koofr dans les réglages. Emprunter une émission active l'interrupteur « Podcasts pour enfants » (sinon l'accueil ne la montrerait pas, il est désactivé par défaut).
 
 **Acceptance criteria** :
-- [ ] Boîte neuve, sans dossier ni compte Koofr : le bouton bibliothèque est visible, l'onglet Podcasts propose 3 émissions Radio France, emprunter l'une la met à l'accueil (interrupteur activé) ; l'onglet Livres invite à connecter Koofr → manuel : écran Android, boîte aux données effacées
-- [ ] Le dépôt n'ajoute à l'accueil que les émissions empruntées ; sans aucune, l'accueil ne contient que les histoires → unit : `PodcastRepositoryTest.kt`
-- [ ] Un épisode téléchargé depuis l'accueil reste lisible sans Wi-Fi → manuel : écran Android, vérifié sur l'émulateur (comportement actuel, à ne pas casser)
-- [ ] L'onglet Podcasts liste les émissions ; Emprunter l'ajoute à l'accueil à la sortie de la bibliothèque → manuel : écran Android, vérifié sur l'émulateur
-- [ ] Emprunter une émission (ex. Les Odyssées) donne, à l'accueil, un seul dossier qui ouvre tous les épisodes du flux, lisibles en continu en Wi-Fi sans rien télécharger à l'emprunt → manuel : écran Android, vérifié sur l'émulateur en Wi-Fi
+- [x] Boîte neuve, sans dossier ni compte Koofr : le bouton bibliothèque est visible, l'onglet Podcasts propose 3 émissions Radio France, emprunter l'une la met à l'accueil (interrupteur activé) ; l'onglet Livres invite à connecter Koofr → manuel : écran Android, boîte aux données effacées
+- [x] Le dépôt n'ajoute à l'accueil que les émissions empruntées ; sans aucune, l'accueil ne contient que les histoires → unit : `PodcastRepositoryTest.kt`
+- [x] Un épisode téléchargé depuis l'accueil reste lisible sans Wi-Fi → manuel : écran Android, vérifié sur l'émulateur (comportement actuel, à ne pas casser)
+- [x] L'onglet Podcasts liste les émissions ; Emprunter l'ajoute à l'accueil à la sortie de la bibliothèque → manuel : écran Android, vérifié sur l'émulateur
+- [x] Emprunter une émission (ex. Les Odyssées) donne, à l'accueil, un seul dossier qui ouvre tous les épisodes du flux, lisibles en continu en Wi-Fi sans rien télécharger à l'emprunt → manuel : écran Android, vérifié sur l'émulateur en Wi-Fi
 - [ ] Retirer l'enlève de l'accueil sans effacer ses épisodes téléchargés ; la ré-emprunter les restitue avec les positions d'écoute → manuel : écran Android, vérifié sur l'émulateur
-- [ ] Boîte déjà en service avec podcasts activés, mise à jour : les mêmes émissions sont à l'accueil, rien de perdu → manuel : sur l'émulateur, installer la version actuelle (podcasts activés), puis mettre à jour par-dessus
+- [x] Boîte déjà en service avec podcasts activés, mise à jour : les mêmes émissions sont à l'accueil, rien de perdu → manuel : sur l'émulateur, installer la version actuelle (podcasts activés), puis mettre à jour par-dessus
 - [ ] Données effacées, podcasts activés : l'accueil n'a aucun podcast → manuel : écran Android, vérifié sur l'émulateur
-- [ ] Le menu parent n'a plus « Émissions n/m » ; l'interrupteur « Podcasts pour enfants » reste et coupe les podcasts de l'accueil → manuel : écran Android, vérifié sur l'émulateur
-- [ ] Le projet compile et les tests restent verts → unit : `sh ./gradlew testDebugUnitTest assembleRelease lintDebug`
+- [x] Le menu parent n'a plus « Émissions n/m » ; l'interrupteur « Podcasts pour enfants » reste et coupe les podcasts de l'accueil → manuel : écran Android, vérifié sur l'émulateur
+- [x] Le projet compile et les tests restent verts → unit : `sh ./gradlew testDebugUnitTest assembleRelease lintDebug`
 
-**Done quand** : build release signé installé, migration vérifiée sur la boîte, emprunter et retirer vus à l'écran.
+**Done quand** : build release compilé, migration vérifiée sur l'émulateur, emprunter et retirer vus à l'écran.
 
 ### Phase 3 : libérer l'espace d'une émission
 

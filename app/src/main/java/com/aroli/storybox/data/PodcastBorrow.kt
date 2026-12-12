@@ -28,3 +28,7 @@ fun borrow(borrowed: Set<String>, url: String): Set<String> =
 
 /** Retire l'adresse ; une adresse absente ne change rien. */
 fun unborrow(borrowed: Set<String>, url: String): Set<String> = borrowed - url
+
+/** Ce que montre l'onglet Podcasts : le catalogue et les empruntées qui n'y sont plus, par nom. */
+fun catalogue(known: List<PodcastSource>, borrowed: List<PodcastSource>): List<PodcastSource> =
+    (known + borrowed).distinctBy { it.url }.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
