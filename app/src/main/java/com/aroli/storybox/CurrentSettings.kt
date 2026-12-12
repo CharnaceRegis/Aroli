@@ -12,7 +12,7 @@ import kotlinx.coroutines.flow.first
 
 /** La valeur de tous les réglages à un instant donné. */
 data class CurrentSettings(
-    val mode: ContentMode = ContentMode.WEB,
+    val mode: ContentMode = ContentMode.LOCAL,
     val folderUri: String? = null,
     val contentUrl: String = DEFAULT_CONTENT_URL,
     val userAge: Int? = null,

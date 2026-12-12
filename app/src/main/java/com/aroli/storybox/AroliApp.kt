@@ -293,6 +293,7 @@ fun AroliApp(
                 onInteraction = ::onInteraction,
                 onOpenParentMenu = { showCodeDialog = true },
                 onOpenInfo = { showInfo = true },
+                onPickFolder = onPickFolder,
                 onFilterChange = { filter -> activity.lifecycleScope.launch { appSettings.setContentFilter(filter) } },
                 onOpenLibrary = {
                     libraryViewModel.open()

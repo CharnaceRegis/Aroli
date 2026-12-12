@@ -1,6 +1,8 @@
 package com.aroli.storybox
 
 import android.content.Intent
+import android.net.Uri
+import android.provider.DocumentsContract
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.addCallback
@@ -17,6 +19,10 @@ import com.aroli.storybox.player.PlayerViewModel
 import com.aroli.storybox.ui.AroliTheme
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+
+// Le sélecteur s'ouvre sur Documents : le parent y choisit n'importe quel dossier (Documents lui-même convient).
+private val DOCUMENTS_URI: Uri =
+    DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Documents")
 
 /** Point d'entrée Android. L'écran affiché se décide dans [AroliApp]. */
 class MainActivity : ComponentActivity() {
@@ -55,7 +61,7 @@ class MainActivity : ComponentActivity() {
                     initialSettings = initialSettings,
                     playerViewModel = playerViewModel,
                     libraryViewModel = libraryViewModel,
-                    onPickFolder = { pickFolderLauncher.launch(null) },
+                    onPickFolder = { pickFolderLauncher.launch(DOCUMENTS_URI) },
                 )
             }
         }

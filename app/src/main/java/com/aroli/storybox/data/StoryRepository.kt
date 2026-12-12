@@ -29,3 +29,11 @@ interface StoryRepository {
     /** Resolves a playable URI for [item], downloading/caching it first if needed. */
     suspend fun resolvePlayableUri(item: StoryItem): String
 }
+
+/** Boîte sans dossier choisi : aucune histoire, donc rien à lire. */
+class EmptyStoryRepository : StoryRepository {
+    override suspend fun list(): List<StoryItem> = emptyList()
+
+    override suspend fun resolvePlayableUri(item: StoryItem): String =
+        throw IllegalStateException("Aucune histoire à lire : aucun dossier choisi")
+}
