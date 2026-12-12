@@ -74,6 +74,7 @@ fun StoryBoxScreen(
     onOpenFolder: (StoryItem) -> Unit = {},
     onGoBack: () -> Unit = {},
     canNavigateBack: Boolean = false,
+    onSearch: (String) -> Unit = {},
     rootKinds: Set<ContentFilter> = emptySet(),
     showBatteryPercentage: Boolean = true,
     showTimeDisplay: Boolean = true,
@@ -114,6 +115,7 @@ fun StoryBoxScreen(
                 onBrowse = onBrowse,
                 canNavigateBack = canNavigateBack,
                 onGoBack = onGoBack,
+                onSearch = onSearch,
                 onOpenLibrary = onOpenLibrary,
             )
         }
