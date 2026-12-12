@@ -1,3 +1,5 @@
+@file:Suppress("DEPRECATION") // L'API de configuration reste la seule ouverte à un Device Owner.
+
 package com.aroli.storybox.data
 
 import android.Manifest
@@ -36,7 +38,7 @@ fun visibleNetworks(scanned: List<ScannedNetwork>): List<WifiNetwork> =
 
 /** Rend au parent le choix de la permission avant de renoncer au Device Owner. */
 fun releaseWifiLocationPermission(context: Context) {
-    val dpm = context.getSystemService(DevicePolicyManager::class.java) ?: return
+    val dpm = context.getSystemService(DevicePolicyManager::class.java) ?: returnessai tip top
     if (!dpm.isDeviceOwnerApp(context.packageName)) return
     dpm.setPermissionGrantState(
         ComponentName(context, AdminReceiver::class.java),
@@ -47,7 +49,6 @@ fun releaseWifiLocationPermission(context: Context) {
 }
 
 /** Liste et connexion Wi-Fi. Ne fonctionne qu'en Device Owner : vérifier [isDeviceOwner] avant tout. */
-@Suppress("DEPRECATION") // L'API de configuration reste la seule ouverte à un Device Owner.
 @SuppressLint("MissingPermission") // Accordée par le Device Owner dans open().
 class WifiController(private val context: Context) {
     private val wifi = context.applicationContext.getSystemService(WifiManager::class.java)
