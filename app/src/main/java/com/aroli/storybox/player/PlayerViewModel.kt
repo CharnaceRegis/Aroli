@@ -32,7 +32,6 @@ import com.aroli.storybox.data.isQuotaReached
 import com.aroli.storybox.data.listenedToday
 import com.aroli.storybox.data.StoryRepository
 import com.aroli.storybox.data.FolderNavigableRepository
-import com.aroli.storybox.data.FilteredStoryRepository
 import com.aroli.storybox.data.NotEnoughSpaceException
 import com.aroli.storybox.data.PodcastRepository
 import kotlinx.coroutines.CancellationException
@@ -334,7 +333,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         // Podcasts coupés par le parent : plus aucune requête.
         if (repository !is PodcastRepository) downloadJob?.cancel()
         this.repository = repository
-        this.folderNavigableRepository = extractFolderNavigableRepository(repository)
+        this.folderNavigableRepository = repository as? FolderNavigableRepository
         parents.clear()  // le nouveau dépôt repart de l'accueil
         // Un rechargement garde la liste affichée : l'écran de chargement ne revient pas.
         viewModelScope.launch {
@@ -519,7 +518,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             preparedIndex = index
             true
         } catch (e: Exception) {
-            // Offline and not cached yet (GitHubContentRepository) - friendly fallback state.
+            // Hors ligne et pas encore en cache : repli sur un état lisible.
             preparedIndex = null
             _uiState.update { it.copy(unavailableMessage = "Indisponible hors ligne") }
             false
@@ -543,14 +542,5 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         getApplication<Application>().unregisterReceiver(noisyReceiver)
         player.release()
         super.onCleared()
-    }
-
-    /** Extract a FolderNavigableRepository from repository, unwrapping FilteredStoryRepository if needed. */
-    private fun extractFolderNavigableRepository(repository: StoryRepository): FolderNavigableRepository? {
-        return when (repository) {
-            is FolderNavigableRepository -> repository
-            is FilteredStoryRepository -> extractFolderNavigableRepository(repository.delegate)
-            else -> null
-        }
     }
 }

@@ -117,4 +117,4 @@ Aroli devient alors l'écran d'accueil. Pour revenir à un téléphone normal : 
 
 ## Licence et origine
 
-[GPL v3](LICENSE). Projet d'origine : [gougoul88/Aroli](https://github.com/gougoul88/Aroli). Le dossier `content/` garde les outils de l'ancien mode Web de ce projet, que l'appli n'utilise plus.
+[GPL v3](LICENSE). Projet d'origine : [gougoul88/Aroli](https://github.com/gougoul88/Aroli).
