@@ -10,23 +10,32 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 private const val LIST_NAME = "podcasts.txt"
 private const val MAX_LIST_BYTES = 64 * 1024
 private const val MAX_LISTED = 30
+private const val MAX_NAME_LENGTH = 60
 private const val ADDED_PREFIX = "perso-"
+private val WHITESPACE = Regex("\\s+")
 
 val PodcastSource.isAdded: Boolean get() = id.startsWith(ADDED_PREFIX)
 
-/** Une adresse https par ligne ; tout le reste (commentaires compris) est ignoré. */
-fun parsePodcastList(text: String): List<PodcastSource> =
+/**
+ * Une adresse https par ligne, suivie d'un nom facultatif ; tout le reste (commentaires compris)
+ * est ignoré. [limit] borne le nombre d'émissions lues.
+ */
+fun parsePodcastList(text: String, limit: Int = MAX_LISTED): List<PodcastSource> =
     text.removePrefix("\uFEFF").lineSequence()
-        .mapNotNull { it.trim().toHttpUrlOrNull()?.takeIf { url -> url.isHttps } }
-        .distinct()
-        .take(MAX_LISTED)
-        .map { url ->
-            // Une adresse connue garde son identifiant : cache, téléchargements et case cochée suivent.
+        .mapNotNull { line ->
+            val parts = line.trim().split(WHITESPACE, limit = 2)
+            val url = parts[0].toHttpUrlOrNull()?.takeIf { it.isHttps } ?: return@mapNotNull null
+            url to parts.getOrElse(1) { "" }
+        }
+        .distinctBy { it.first.toString() }
+        .take(limit)
+        .map { (url, name) ->
+            // Une adresse connue garde son identifiant et son nom : cache, téléchargements et case cochée suivent.
             PODCAST_SOURCES.firstOrNull { it.url == url.toString() } ?: run {
                 // L'identifiant entre dans un chemin : seul le hachage de l'adresse y passe.
                 val hash = MessageDigest.getInstance("SHA-256").digest(url.toString().toByteArray())
                     .joinToString("") { "%02x".format(it) }
-                PodcastSource(ADDED_PREFIX + hash, url.toString(), url.host)
+                PodcastSource(ADDED_PREFIX + hash, url.toString(), name.take(MAX_NAME_LENGTH).ifBlank { url.host })
             }
         }
         .toList()

@@ -31,4 +31,30 @@ class PodcastListTest {
 
         assertEquals(30, parsePodcastList(text).size)
     }
+
+    @Test
+    fun `le plafond est un paramètre`() {
+        val text = (1..150).joinToString("\n") { "https://example.com/$it.xml" }
+
+        assertEquals(100, parsePodcastList(text, limit = 100).size)
+        assertEquals(3, parsePodcastList(text, limit = 3).size)
+    }
+
+    @Test
+    fun `un nom facultatif suit l'adresse`() {
+        val text = "https://example.com/a.xml Les contes du soir\nhttps://example.com/b.xml\t  Le Tigre \nhttps://example.com/c.xml"
+
+        val sources = parsePodcastList(text)
+
+        assertEquals(listOf("Les contes du soir", "Le Tigre", "example.com"), sources.map { it.name })
+    }
+
+    @Test
+    fun `l'adresse intégrée garde son identifiant et son nom malgré un autre nom`() {
+        val odyssees = PODCAST_SOURCES.first { it.id == "odyssees" }
+
+        val sources = parsePodcastList("${odyssees.url} Autre nom")
+
+        assertEquals(listOf(odyssees), sources)
+    }
 }

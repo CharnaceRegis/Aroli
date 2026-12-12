@@ -1,0 +1,70 @@
+package com.aroli.storybox.data
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class PodcastBorrowTest {
+    private val odyssees = PODCAST_SOURCES.first { it.id == "odyssees" }
+    private val frissons = PODCAST_SOURCES.first { it.id == "frissons" }
+
+    @Test
+    fun `rien d'enregistré et podcasts activés, les connues non masquées sont empruntées`() {
+        val borrowed = borrowedSources(stored = null, enabled = true, hidden = setOf("frissons"), known = PODCAST_SOURCES)
+
+        assertEquals(PODCAST_SOURCES.filter { it.id != "frissons" }, borrowed)
+    }
+
+    @Test
+    fun `rien d'enregistré et podcasts désactivés, aucune émission empruntée`() {
+        assertTrue(borrowedSources(stored = null, enabled = false, hidden = emptySet(), known = PODCAST_SOURCES).isEmpty())
+    }
+
+    @Test
+    fun `un réglage enregistré l'emporte sur la migration, même vide`() {
+        val one = borrowedSources(setOf(odyssees.url), enabled = true, hidden = emptySet(), known = PODCAST_SOURCES)
+        val none = borrowedSources(emptySet(), enabled = true, hidden = emptySet(), known = PODCAST_SOURCES)
+
+        assertEquals(listOf(odyssees), one)
+        assertTrue(none.isEmpty())
+    }
+
+    @Test
+    fun `l'ordre suit les connues puis les adresses inconnues`() {
+        val stored = setOf("https://example.com/z.xml", frissons.url, "https://example.com/a.xml", odyssees.url)
+
+        val urls = borrowedSources(stored, enabled = true, hidden = emptySet(), known = PODCAST_SOURCES).map { it.url }
+
+        assertEquals(
+            listOf(odyssees.url, frissons.url, "https://example.com/a.xml", "https://example.com/z.xml"),
+            urls,
+        )
+    }
+
+    @Test
+    fun `une émission ajoutée par podcasts_txt migre avec son identifiant`() {
+        val added = parsePodcastList("https://example.com/a.xml Mon émission").single()
+
+        val borrowed = borrowedSources(null, enabled = true, hidden = emptySet(), known = listOf(added))
+
+        assertEquals(listOf(added.id), borrowed.map { it.id })
+    }
+
+    @Test
+    fun `emprunter est limité à trente`() {
+        val full = (1..MAX_BORROWED).map { "https://example.com/$it.xml" }.toSet()
+
+        assertSame(full, borrow(full, "https://example.com/extra.xml"))
+        assertEquals(MAX_BORROWED, borrow(full - "https://example.com/1.xml", "https://example.com/extra.xml").size)
+        assertSame(full, borrow(full, "https://example.com/1.xml"))
+    }
+
+    @Test
+    fun `retirer une absente ne change rien`() {
+        val borrowed = setOf(odyssees.url)
+
+        assertEquals(borrowed, unborrow(borrowed, frissons.url))
+        assertTrue(unborrow(borrowed, odyssees.url).isEmpty())
+    }
+}
