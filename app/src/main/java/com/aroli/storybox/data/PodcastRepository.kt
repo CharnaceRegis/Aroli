@@ -41,6 +41,8 @@ private const val MAX_EPISODE_BYTES = 150L * 1024 * 1024
 internal const val MIN_FREE_BYTES = 200L * 1024 * 1024  // laissé libre sur le téléphone
 
 private const val FOLDER_PREFIX = "podcast:"
+private const val SERIES_MARK = "/serie:"  // un dossier de série, dans le dossier du podcast
+private val PART_NUMBER = Regex("""\s(\d+)/\d+\s*:""")
 
 /** Remplace le flux en cache seulement si le nouveau est lisible et contient des épisodes. */
 fun saveFeedIfValid(xml: String, file: File): Boolean {
@@ -194,10 +196,11 @@ class PodcastRepository(
 
     private var sources = emptyList<PodcastSource>()
     private var openSource: PodcastSource? = null
+    private var openSeries: String? = null  // identifiant du dossier de série ouvert
 
     override suspend fun list(): List<StoryItem> = withContext(Dispatchers.IO) {
         val source = openSource
-        if (source != null) return@withContext episodes(source)
+        if (source != null) return@withContext openFolderItems(source)
         val stories = delegate.list()
         if (navigation?.canNavigateBack() == true) return@withContext stories
         sources = loadBorrowed()
@@ -228,6 +231,44 @@ class PodcastRepository(
             )
         }
     }
+
+    /** Ce que fouille la recherche : tout le podcast, séries comprises, ou la série ouverte. */
+    suspend fun searchable(): List<StoryItem> {
+        val source = openSource ?: return list()
+        return withContext(Dispatchers.IO) { if (openSeries == null) episodes(source) else openFolderItems(source) }
+    }
+
+    private fun openFolderItems(source: PodcastSource): List<StoryItem> {
+        val episodes = episodes(source)
+        val series = seriesOf(source, episodes)
+        openSeries?.let { return series[it].orEmpty() }
+        val folderOf = series.flatMap { (id, members) -> members.map { it.id to id } }.toMap()
+        // Une série prend la place de son épisode le plus récent.
+        return episodes.map { episode ->
+            val id = folderOf[episode.id] ?: return@map episode
+            val members = series.getValue(id)
+            StoryItem(
+                id = id,
+                title = seriesName(members.first().title).orEmpty(),
+                audioUri = "",
+                imageUri = members.first().imageUri,
+                isFolder = true,
+                episodeIds = members.map { it.id },
+            )
+        }.distinctBy { it.id }
+    }
+
+    /** Les séries d'au moins deux épisodes, par identifiant de dossier. */
+    private fun seriesOf(source: PodcastSource, episodes: List<StoryItem>): Map<String, List<StoryItem>> =
+        episodes.mapNotNull { episode ->
+            seriesName(episode.title)?.let { FOLDER_PREFIX + source.id + SERIES_MARK + fold(it) to episode }
+        }
+            .groupBy({ it.first }, { it.second })
+            .filterValues { it.size > 1 }
+            // Numérotées, elles se lisent de 1 à n ; les autres gardent l'ordre du flux.
+            .mapValues { (_, members) ->
+                members.sortedBy { PART_NUMBER.find(it.title)?.groupValues?.get(1)?.toIntOrNull() ?: 0 }
+            }
 
     override suspend fun resolvePlayableUri(item: StoryItem): String {
         val file = downloadedFile(item) ?: return delegate.resolvePlayableUri(item)
@@ -260,18 +301,31 @@ class PodcastRepository(
 
     override suspend fun navigateInto(folder: StoryItem) {
         val source = sources.firstOrNull { FOLDER_PREFIX + it.id == folder.id }
-        if (source != null) openSource = source else navigation?.navigateInto(folder)
+        when {
+            source != null -> openSource = source
+            openSource != null -> openSeries = folder.id
+            else -> navigation?.navigateInto(folder)
+        }
     }
 
     override suspend fun navigateBack() {
-        if (openSource != null) openSource = null else navigation?.navigateBack()
+        when {
+            openSeries != null -> openSeries = null
+            openSource != null -> openSource = null
+            else -> navigation?.navigateBack()
+        }
     }
 
     override fun canNavigateBack(): Boolean = openSource != null || navigation?.canNavigateBack() == true
 
     override suspend fun trackIds(folder: StoryItem): List<String> = withContext(Dispatchers.IO) {
         val source = sources.firstOrNull { FOLDER_PREFIX + it.id == folder.id }
-        if (source != null) episodes(source).map { it.id } else navigation?.trackIds(folder).orEmpty()
+        val open = openSource
+        when {
+            source != null -> episodes(source).map { it.id }
+            open != null -> seriesOf(open, episodes(open))[folder.id].orEmpty().map { it.id }
+            else -> navigation?.trackIds(folder).orEmpty()
+        }
     }
 
     // Un podcast n'a pas de temps total sur sa fiche.

@@ -87,6 +87,36 @@ class PodcastRepositoryTest {
     }
 
     @Test
+    fun `les épisodes d'une série se rangent dans un sous-dossier, les autres restent en vrac`() = runBlocking {
+        // Du plus récent au plus ancien, comme le flux trié.
+        val titles = listOf("Seul", "Foot : Pelé", "Louvre 2/2 : La suite", "Foot : Mbappé", "Louvre 1/2 : Le début", "Unique : un")
+        val items = titles.mapIndexed { i, title ->
+            "<item><title>$title</title><guid>g$i</guid><enclosure url=\"https://example.org/$i.m4a\"/></item>"
+        }.joinToString("")
+        saveFeedIfValid("<rss><channel><title>Oli</title>$items</channel></rss>", File(temp.root, "odyssees.xml"))
+        val repository = repository()
+        repository.navigateInto(repository.list()[1])
+
+        val podcast = repository.list()
+        assertEquals(listOf("Seul", "Foot", "Louvre", "Unique : un"), podcast.map { it.title })
+        assertEquals(listOf("podcast:odyssees:g1", "podcast:odyssees:g3"), podcast[1].episodeIds)
+        assertEquals(titles, repository.searchable().map { it.title })
+
+        repository.navigateInto(podcast[2])
+        // Une série numérotée se lit dans l'ordre.
+        assertEquals(listOf("Louvre 1/2 : Le début", "Louvre 2/2 : La suite"), repository.list().map { it.title })
+        assertEquals("podcast:odyssees:g4", repository.list().first().id)
+        assertEquals(repository.list(), repository.searchable())
+        assertEquals(listOf("podcast:odyssees:g4", "podcast:odyssees:g2"), repository.trackIds(podcast[2]))
+
+        repository.navigateBack()
+        assertTrue(repository.canNavigateBack())
+        assertEquals(podcast, repository.list())
+        repository.navigateBack()
+        assertFalse(repository.canNavigateBack())
+    }
+
+    @Test
     fun `un téléchargement incomplet, sans taille ou sans place ne laisse rien`() {
         val file = File(temp.root, "e.audio")
         val free = 1L shl 40

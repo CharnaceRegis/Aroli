@@ -88,6 +88,10 @@ fun KidScreen(
             player.goBack()
         },
         canNavigateBack = uiState.canNavigateBack,
+        onSearch = { query ->
+            onInteraction()
+            player.search(query)
+        },
         rootKinds = uiState.rootKinds,
         showBatteryPercentage = settings.showBatteryPercentage,
         showTimeDisplay = settings.showTimeDisplay,

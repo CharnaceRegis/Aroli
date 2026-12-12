@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.size
@@ -104,6 +105,7 @@ internal fun StoryStrip(
     onBrowse: () -> Unit,
     canNavigateBack: Boolean,
     onGoBack: () -> Unit,
+    onSearch: (String) -> Unit,
     onOpenLibrary: (() -> Unit)? = null,  // null : pas de bibliothèque en ligne
 ) {
     // Décalage qui amène la carte choisie au milieu ; en début et fin de liste, la bande bute d'elle-même.
@@ -158,6 +160,17 @@ internal fun StoryStrip(
                 resetting = null
             },
             onDismiss = { resetting = null },
+        )
+    }
+
+    var searching by remember { mutableStateOf(false) }
+    if (searching) {
+        SearchDialog(
+            onSearch = { query ->
+                searching = false
+                onSearch(query)
+            },
+            onDismiss = { searching = false },
         )
     }
 
@@ -292,11 +305,19 @@ internal fun StoryStrip(
             )
         }
         if (canNavigateBack) {
-            Image(
-                painter = painterResource(id = R.drawable.aroli_retour_arrow),
-                contentDescription = "Retour",
-                modifier = Modifier.fillMaxWidth().height(72.dp).clickable(onClick = onGoBack),
-            )
+            Box(modifier = Modifier.fillMaxWidth().height(72.dp), contentAlignment = Alignment.Center) {
+                Image(
+                    painter = painterResource(id = R.drawable.aroli_retour_arrow),
+                    contentDescription = "Retour",
+                    modifier = Modifier.fillMaxSize().clickable(onClick = onGoBack),
+                )
+                // La loupe à droite de la flèche, qui reste au milieu.
+                Image(
+                    painter = painterResource(id = R.drawable.aroli_loupe),
+                    contentDescription = "Chercher",
+                    modifier = Modifier.offset(x = 110.dp).size(72.dp).clip(CircleShape).clickable { searching = true },
+                )
+            }
         } else if (onOpenLibrary != null) {
             // À la racine, la place de la flèche sert à la bibliothèque.
             Box(modifier = Modifier.fillMaxWidth().height(72.dp), contentAlignment = Alignment.Center) {

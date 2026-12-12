@@ -34,6 +34,7 @@ import com.aroli.storybox.data.StoryRepository
 import com.aroli.storybox.data.FolderNavigableRepository
 import com.aroli.storybox.data.NotEnoughSpaceException
 import com.aroli.storybox.data.PodcastRepository
+import com.aroli.storybox.data.matchesQuery
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -89,6 +90,9 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     /** Dossiers ouverts : position quittée dans le parent (pour la retrouver au retour) et identifiant. */
     private val parents = ArrayDeque<Parent>()
     private class Parent(val index: Int, val folderId: String, val stories: List<StoryItem>)
+
+    /** Liste entière du dossier ouvert, mise de côté pendant une recherche. Null hors recherche. */
+    private var searchedFolder: List<StoryItem>? = null
 
     /** Livre auquel appartient la piste dans le lecteur, pour son marque-page. Null hors d'un livre. */
     private var playingBook: String? = null
@@ -330,6 +334,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
 
     /** Loads [repository]'s story list and starts playback at [startIndex] (e.g. a restored per-profile bookmark). */
     fun load(repository: StoryRepository, startIndex: Int = 0) {
+        searchedFolder = null
         // Podcasts coupés par le parent : plus aucune requête.
         if (repository !is PodcastRepository) downloadJob?.cancel()
         this.repository = repository
@@ -427,9 +432,12 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         if (!folder.isFolder || folderNavigableRepository == null || openingJob?.isActive == true) return
         openingJob = viewModelScope.launch {
             // La carte touchée reste sélectionnée au retour.
-            val opened = _uiState.value.stories.indexOfFirst { it.id == folder.id }.coerceAtLeast(0)
+            // Depuis un résultat de recherche, le retour mène au dossier entier.
+            val list = searchedFolder ?: _uiState.value.stories
+            searchedFolder = null
+            val opened = list.indexOfFirst { it.id == folder.id }.coerceAtLeast(0)
             _uiState.update { it.copy(currentIndex = opened) }
-            parents.addLast(Parent(opened, folder.id, _uiState.value.stories))
+            parents.addLast(Parent(opened, folder.id, list))
             folderNavigableRepository!!.navigateInto(folder)
             reloadStories(startId = settings.bookmark(folder.id))
         }
@@ -439,6 +447,11 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     fun goBack() {
         if (folderNavigableRepository == null) return
         viewModelScope.launch {
+            // Pendant une recherche, la flèche la ferme d'abord.
+            if (searchedFolder != null) {
+                searchedFolder = null
+                return@launch reloadStories(startId = _uiState.value.loadedId)
+            }
             folderNavigableRepository!!.navigateBack()
             val parent = parents.removeLastOrNull() ?: return@launch reloadStories()
             // La liste d'où l'on vient est réaffichée telle quelle : la reconstruire relit le dossier
@@ -446,6 +459,27 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             preparedIndex = null
             val canNavigateBack = folderNavigableRepository?.canNavigateBack() ?: false
             _uiState.update { it.copy(stories = parent.stories, currentIndex = parent.index, canNavigateBack = canNavigateBack, unavailableMessage = null) }
+            loadDurations()
+        }
+    }
+
+    /** Remplace la liste du dossier ouvert par les titres qui répondent à [query]. */
+    fun search(query: String) {
+        val repo = repository ?: return
+        if (query.isBlank()) return
+        viewModelScope.launch {
+            val all = try {
+                (repo as? PodcastRepository)?.searchable() ?: repo.list()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                return@launch
+            }
+            val results = all.filter { matchesQuery(it.title, query.trim()) }
+            searchedFolder = searchedFolder ?: _uiState.value.stories
+            val index = results.indexOfFirst { it.id == _uiState.value.loadedId }.coerceAtLeast(0)
+            preparedIndex = null
+            _uiState.update { it.copy(stories = results, currentIndex = index, unavailableMessage = "Rien trouvé".takeIf { results.isEmpty() }) }
             loadDurations()
         }
     }
@@ -504,7 +538,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             val startAt = settings.position(item.id)
             if (_uiState.value.currentIndex != index) return false  // on est déjà passé à une autre
             _uiState.update { it.copy(unavailableMessage = null, loadedId = item.id) }
-            val tracks = if (book == null) listOf(item to uri) else stories.filter { !it.isFolder }.map { it to it.audioUri }
+            // Une recherche ne raccourcit pas le livre : tous ses chapitres s'enchaînent.
+            val tracks = if (book == null) listOf(item to uri) else (searchedFolder ?: stories).filter { !it.isFolder }.map { it to it.audioUri }
             playingBook = book
             player.setMediaItems(
                 tracks.map { (track, trackUri) -> MediaItem.Builder().setUri(trackUri).setMediaId(track.id).build() },
