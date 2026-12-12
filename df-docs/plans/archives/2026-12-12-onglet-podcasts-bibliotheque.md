@@ -2,7 +2,7 @@
 assignee: CRegis
 created: 2026-12-12
 sensible: non
-status: in-progress
+status: implemented
 feature: bibliotheque-en-ligne
 adr: —
 chantier: —
@@ -80,9 +80,9 @@ dans le téléphone ni passer par adb.
 - [x] Un épisode téléchargé depuis l'accueil reste lisible sans Wi-Fi → manuel : écran Android, vérifié sur l'émulateur (comportement actuel, à ne pas casser)
 - [x] L'onglet Podcasts liste les émissions ; Emprunter l'ajoute à l'accueil à la sortie de la bibliothèque → manuel : écran Android, vérifié sur l'émulateur
 - [x] Emprunter une émission (ex. Les Odyssées) donne, à l'accueil, un seul dossier qui ouvre tous les épisodes du flux, lisibles en continu en Wi-Fi sans rien télécharger à l'emprunt → manuel : écran Android, vérifié sur l'émulateur en Wi-Fi
-- [ ] Retirer l'enlève de l'accueil sans effacer ses épisodes téléchargés ; la ré-emprunter les restitue avec les positions d'écoute → manuel : écran Android, vérifié sur l'émulateur
+- [x] Retirer l'enlève de l'accueil sans effacer ses épisodes téléchargés ; la ré-emprunter les restitue avec les positions d'écoute → manuel : écran Android, vérifié sur l'émulateur
 - [x] Boîte déjà en service avec podcasts activés, mise à jour : les mêmes émissions sont à l'accueil, rien de perdu → manuel : sur l'émulateur, installer la version actuelle (podcasts activés), puis mettre à jour par-dessus
-- [ ] Données effacées, podcasts activés : l'accueil n'a aucun podcast → manuel : écran Android, vérifié sur l'émulateur
+- [x] Données effacées, podcasts activés : l'accueil n'a aucun podcast → manuel : écran Android, vérifié sur l'émulateur
 - [x] Le menu parent n'a plus « Émissions n/m » ; l'interrupteur « Podcasts pour enfants » reste et coupe les podcasts de l'accueil → manuel : écran Android, vérifié sur l'émulateur
 - [x] Le projet compile et les tests restent verts → unit : `sh ./gradlew testDebugUnitTest assembleRelease lintDebug`
 
@@ -98,7 +98,7 @@ dans le téléphone ni passer par adb.
 - [x] `episodesSize` additionne les fichiers de l'émission, 0 si le dossier n'existe pas → unit : `PodcastRepositoryTest.kt` (dossier temporaire)
 - [x] `freeEpisodes` supprime les épisodes et les `.part` de cette émission, pas ceux d'une autre ni son flux `<id>.xml` → unit : `PodcastRepositoryTest.kt` (dossier temporaire)
 - [x] Le bouton n'apparaît que si l'émission a des épisodes ; il affiche leur taille → manuel : écran Android, vérifié sur l'émulateur
-- [ ] Libérer l'espace d'une émission retirée de l'accueil rend de l'espace (bandeau mis à jour) ; la ré-emprunter montre ses épisodes à retélécharger, positions conservées → manuel : écran Android, vérifié sur l'émulateur
+- [x] Libérer l'espace d'une émission retirée de l'accueil rend de l'espace (bandeau mis à jour) ; la ré-emprunter montre ses épisodes à retélécharger, positions conservées → manuel : écran Android, vérifié sur l'émulateur
 - [x] Le projet compile et les tests restent verts → unit : `sh ./gradlew testDebugUnitTest assembleRelease lintDebug`
 
 **Done quand** : build release signé installé, un téléchargement libéré vu à l'écran avec l'espace rendu.
@@ -162,3 +162,19 @@ Onglet Podcasts (paysage, bandeau de 64 dp comme les livres)
 - **Plafonds : 100 au catalogue, 30 empruntées** : *Pourquoi* : le but est de désencombrer l'accueil, et 30 reste le plafond déjà en vigueur.
 - **`sensible: non`** : le mot de passe passe par `libraryRequest` comme les appels existants, l'hôte est fixe, le texte reçu est borné, https seulement et les identifiants hachés. À contester si tu veux un `/df-review-securite`.
 - **Branche** : `feat/onglet-podcasts-bibliotheque`, créée à la validation, après le sélecteur de dossier.
+
+## Retrospective
+
+### Divergences vs plan
+- `CurrentSettings` garde `hiddenPodcasts` (lu une fois pour la migration) ; seul `setPodcastShown` est retiré.
+- Accueil vide : étoiles à la place de l'icône ; onglets Livres / Podcasts en médaillons de l'accueil (`FilterButton`) au lieu de puces. Demandes de l'utilisateur.
+- Phase 3 : `FreeSpaceDialog` (dans `ui/PositionDialog.kt`) à la place de `RemoveDialog` ; `PodcastEntry` porte `downloadedBytes`.
+- Phase 4 : la fonction pure s'appelle `knownPodcasts(response, fallback)` (et non `catalogue`, déjà pris par `catalogue(known, borrowed)`) ; `CatalogueResponse`, `fetchCatalogue` dans `data/Library.kt`.
+- Hors plan, demandés : liseret doré autour de la sélection, nouvelle icône réglages, README refait.
+- Après code-review : l'accueil trie les émissions par nom (`byName`) ; `LibraryUiState.configured` devient `Boolean?` (onglet d'ouverture sans clignotement) ; spinner sur l'onglet Podcasts ; README précise la lecture de `podcasts.txt` à l'ouverture de la bibliothèque.
+- Vérifications sur l'émulateur ; `/df-assert` en Agent vierge sauté (choix de l'utilisateur).
+
+### Découvertes
+- Sans `podcasts.txt` sur Koofr : 3 émissions Radio France en repli ; Wi-Fi coupé : message rouge sans plantage.
+- Le nettoyage des vieux épisodes se fait au rafraîchissement du flux : suspendu tant qu'une émission est retirée de l'accueil.
+- Les 3 derniers critères manuels (retirer garde épisodes et positions, données effacées sans podcast, libérer une émission retirée) ont été joués et validés par l'utilisateur le 2026-12-12.

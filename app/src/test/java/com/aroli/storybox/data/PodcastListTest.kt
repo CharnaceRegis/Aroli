@@ -57,4 +57,9 @@ class PodcastListTest {
 
         assertEquals(listOf(odyssees), sources)
     }
+
+    @Test
+    fun `l'exemple se relit comme les émissions fournies`() {
+        assertEquals(STARTER_PODCASTS, parsePodcastList(podcastsSample()))
+    }
 }

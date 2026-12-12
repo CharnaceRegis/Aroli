@@ -42,7 +42,7 @@ histoires : un bouton « Choisir le dossier » ouvre le sélecteur système sur
 - `MANAGE_EXTERNAL_STORAGE` et tout stockage privé de l'appli.
 - Création automatique d'un dossier : impossible avec `OpenDocumentTree`, le parent en crée un dans le sélecteur s'il le souhaite.
 - Le retrait du mode web (phase 4 de la bibliothèque) : seul le défaut du mode change ici.
-- Les 3 émissions Radio France en dur et la bibliothèque sans compte : plan `2026-12-12-onglet-podcasts-bibliotheque.md`.
+- Les 3 émissions Radio France en dur et la bibliothèque sans compte : plan `archives/2026-12-12-onglet-podcasts-bibliotheque.md`.
 - Les écrans autres que le texte de l'accueil vide, `ParentMenu.kt` et `ParentSettingsScreen.kt`.
 
 ## Phases
