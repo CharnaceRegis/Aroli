@@ -5,7 +5,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -47,7 +46,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -109,6 +111,8 @@ internal fun StoryStrip(
         -((LocalConfiguration.current.screenWidthDp.dp - CardWidth) / 2 - SidePadding).roundToPx()
     }
     val listState = rememberLazyListState(currentIndex.coerceAtLeast(0), centering)
+    val liseret = painterResource(id = R.drawable.aroli_liseret)
+    val liseretOverflow = with(LocalDensity.current) { 12.dp.toPx() }
     LaunchedEffect(listState.isScrollInProgress) { onBrowse() }
     // Au changement de filtre, retour au début : sinon la liste reste accrochée à la vignette
     // qu'on regardait et celles qui reviennent se rangent hors de l'écran, à gauche.
@@ -173,7 +177,6 @@ internal fun StoryStrip(
                 itemsIndexed(stories, key = { _, story -> story.id }) { index, story ->
                     val current = index == currentIndex
                     Card(
-                        border = if (current) BorderStroke(3.dp, MaterialTheme.colorScheme.primary) else null,
                         modifier = Modifier.animateItem().width(CardWidth).heightIn(max = 200.dp).fillMaxHeight()
                             .graphicsLayer {
                                 val rank = (index - listState.firstVisibleItemIndex).coerceIn(0, POP_LAST_RANK)
@@ -181,6 +184,13 @@ internal fun StoryStrip(
                                 alpha = (2f * t).coerceAtMost(1f)
                                 scaleX = 0.5f + 0.5f * PopEasing.transform(t)
                                 scaleY = scaleX
+                            }
+                            // Le liseret déborde un peu de la carte : ses feuilles chevauchent le bord.
+                            .drawWithContent {
+                                drawContent()
+                                if (current) translate(-liseretOverflow, -liseretOverflow) {
+                                    with(liseret) { draw(Size(size.width + 2 * liseretOverflow, size.height + 2 * liseretOverflow)) }
+                                }
                             }
                             .combinedClickable(
                                 onClick = { if (story.isFolder) onOpenFolder(story) else onSelect(index) },
