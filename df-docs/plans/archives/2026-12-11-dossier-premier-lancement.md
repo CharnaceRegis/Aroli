@@ -2,7 +2,7 @@
 assignee: CRegis
 created: 2026-12-11
 sensible: non
-status: in-progress
+status: implemented
 feature: dossier-premier-lancement
 adr: —
 chantier: —
@@ -87,3 +87,13 @@ histoires : un bouton « Choisir le dossier » ouvre le sélecteur système sur
 - **Mode par défaut LOCAL.** *Pourquoi* : le mode web par défaut pointe vers le dépôt d'origine ; une boîte neuve qui choisit un dossier passe de toute façon en LOCAL.
 - **N'importe quel dossier convient, `Documents` compris** (choix de l'utilisateur). *Pourquoi* : il n'y a pas de dossier `aroli` imposé, les parents organisent leurs livres comme ils veulent ; le texte dit « le dossier de la boîte ».
 - **Ancienne icône de la bibliothèque réutilisée comme illustration de l'accueil vide** (choix de l'utilisateur) ; la nouvelle icône (`biblio.jpeg`) prend la place du bouton de la bibliothèque. Texte du corps en ivoire (`Ivory`, déjà utilisé par la présentation).
+
+## Retrospective
+
+### Divergences vs plan
+- Essais faits sur l'émulateur, pas sur la boîte en kiosque (choix de l'utilisateur).
+
+### Découvertes
+- Une `LazyRow` plein écran dessinée après le bouton avalait ses taps : `StoryStrip` choisit exclusivement `EmptyHomeHint` ou la `LazyRow`.
+- En paysage, icône 120 dp + largeur 520 dp repoussaient le bouton hors écran : icône 72 dp, `widthIn(max = 640.dp)`.
+- Le sélecteur s'ouvre directement sur `Documents` ; Retour deux fois l'annule proprement.
