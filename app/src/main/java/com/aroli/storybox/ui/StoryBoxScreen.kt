@@ -172,7 +172,9 @@ fun StoryBoxScreen(
                 modifier = Modifier
                     .size(48.dp)
                     .clip(CircleShape)
-                    .clickable(onClick = onOpenInfo),
+                    .clickable(onClick = onOpenInfo)
+                    // Le dessin remplit plus son image que l'engrenage : retrait après le clic, la cible reste à 48 dp
+                    .padding(6.dp),
             )
             Image(
                 painter = painterResource(id = R.drawable.aroli_reglages),
