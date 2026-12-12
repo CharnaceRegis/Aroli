@@ -239,6 +239,10 @@ fun AroliApp(
                     removableFolder(book.name, library.folders)?.let { playerViewModel.forgetBook(it.id) }
                     libraryViewModel.remove(book)
                 },
+                onFreePodcast = { source ->
+                    onInteraction()
+                    libraryViewModel.freePodcast(source)
+                },
                 onBorrowPodcast = { source ->
                     onInteraction()
                     libraryViewModel.borrowPodcast(source)

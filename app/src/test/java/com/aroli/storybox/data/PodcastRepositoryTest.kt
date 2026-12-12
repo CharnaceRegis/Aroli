@@ -125,4 +125,37 @@ class PodcastRepositoryTest {
         assertTrue(kept.exists())
         assertFalse(gone.exists())
     }
+
+    @Test
+    fun `episodesSize additionne les fichiers de l'émission, 0 sans dossier`() {
+        assertEquals(0L, episodesSize(temp.root, "odyssees"))
+
+        val episode = episodeFile(temp.root, "odyssees", "g1")
+        episode.parentFile!!.mkdirs()
+        episode.writeText("abcde")
+        File(episode.path + ".part").writeText("xy")
+        episodeFile(temp.root, "frissons", "g1").apply { parentFile!!.mkdirs(); writeText("autre") }
+
+        assertEquals(7L, episodesSize(temp.root, "odyssees"))
+    }
+
+    @Test
+    fun `freeEpisodes efface les épisodes et les part de l'émission, pas le reste`() {
+        val feedFile = File(temp.root, "odyssees.xml")
+        saveFeedIfValid(feed, feedFile)
+        val episode = episodeFile(temp.root, "odyssees", "g1")
+        episode.parentFile!!.mkdirs()
+        episode.writeText("abcde")
+        val part = File(episode.path + ".part").apply { writeText("xy") }
+        val other = episodeFile(temp.root, "frissons", "g1").apply { parentFile!!.mkdirs(); writeText("autre") }
+
+        freeEpisodes(temp.root, "odyssees")
+
+        assertFalse(episode.exists())
+        assertFalse(part.exists())
+        assertTrue(other.exists())
+        assertTrue(feedFile.exists())
+        assertEquals(0L, episodesSize(temp.root, "odyssees"))
+        freeEpisodes(temp.root, "inconnue")  // sans dossier : rien ne casse
+    }
 }

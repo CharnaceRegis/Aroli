@@ -20,7 +20,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -51,7 +50,10 @@ import com.aroli.storybox.data.PodcastSource
 import com.aroli.storybox.data.bookState
 import okhttp3.HttpUrl
 
-private enum class LibraryTab(val label: String) { BOOKS("Livres"), PODCASTS("Podcasts") }
+private enum class LibraryTab(val label: String, val icon: Int) {
+    BOOKS("Livres", R.drawable.aroli_livres),
+    PODCASTS("Podcasts", R.drawable.aroli_podcasts),
+}
 
 /** Les livres en ligne et les podcasts : on fait glisser, on touche pour emprunter. */
 @Composable
@@ -62,10 +64,12 @@ internal fun LibraryScreen(
     onRemove: (LibraryBook) -> Unit,
     onBorrowPodcast: (PodcastSource) -> Unit,
     onReturnPodcast: (PodcastSource) -> Unit,
+    onFreePodcast: (PodcastSource) -> Unit,
     onBrowse: () -> Unit,
     onClose: () -> Unit,
 ) {
     var removing by remember { mutableStateOf<LibraryBook?>(null) }
+    var freeing by remember { mutableStateOf<PodcastEntry?>(null) }
     val listState = rememberLazyListState()
     val podcastListState = rememberLazyListState()
     LaunchedEffect(listState.isScrollInProgress, podcastListState.isScrollInProgress) { onBrowse() }
@@ -78,8 +82,9 @@ internal fun LibraryScreen(
         Column {
             Box(modifier = Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 16.dp), contentAlignment = Alignment.CenterStart) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // Les médaillons de l'accueil : le même geste, le même dessin.
                     LibraryTab.entries.forEach {
-                        FilterChip(selected = tab == it, onClick = { chosenTab = it }, label = { Text(it.label) })
+                        FilterButton(it.icon, it.label, selected = tab == it, dimmed = tab != it, enabled = true) { chosenTab = it }
                     }
                 }
                 state.freeBytes?.let {
@@ -106,6 +111,7 @@ internal fun LibraryScreen(
                                 borrowed = entry.source.url in state.borrowedPodcasts,
                                 onBorrow = { onBorrowPodcast(entry.source) },
                                 onReturn = { onReturnPodcast(entry.source) },
+                                onFree = { freeing = entry },
                             )
                         }
                     }
@@ -153,6 +159,17 @@ internal fun LibraryScreen(
             )
         }
     }
+    freeing?.let { entry ->
+        FreeSpaceDialog(
+            title = entry.source.name,
+            size = Formatter.formatShortFileSize(LocalContext.current, entry.downloadedBytes),
+            onConfirm = {
+                freeing = null
+                onFreePodcast(entry.source)
+            },
+            onDismiss = { freeing = null },
+        )
+    }
     removing?.let { book ->
         RemoveDialog(
             title = book.title,
@@ -168,7 +185,13 @@ internal fun LibraryScreen(
 }
 
 @Composable
-private fun PodcastCard(entry: PodcastEntry, borrowed: Boolean, onBorrow: () -> Unit, onReturn: () -> Unit) {
+private fun PodcastCard(
+    entry: PodcastEntry,
+    borrowed: Boolean,
+    onBorrow: () -> Unit,
+    onReturn: () -> Unit,
+    onFree: () -> Unit,
+) {
     // Mêmes dimensions que les livres : l'enfant ne voit pas de différence de forme.
     Card(modifier = Modifier.width(140.dp).heightIn(max = 200.dp).fillMaxHeight()) {
         Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -186,6 +209,11 @@ private fun PodcastCard(entry: PodcastEntry, borrowed: Boolean, onBorrow: () -> 
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
         )
+        if (entry.downloadedBytes > 0) {
+            TextButton(onClick = onFree, contentPadding = PaddingValues(horizontal = 8.dp), modifier = Modifier.fillMaxWidth().height(36.dp)) {
+                Text("Libérer ${Formatter.formatShortFileSize(LocalContext.current, entry.downloadedBytes)}", maxLines = 1)
+            }
+        }
         Box(modifier = Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 8.dp), contentAlignment = Alignment.CenterEnd) {
             if (borrowed) {
                 Row(

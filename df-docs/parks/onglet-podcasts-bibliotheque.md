@@ -1,34 +1,34 @@
 ---
 status: open
-phase: 2/4
+phase: 3/4
 parked: 2026-12-12
 updated: 2026-12-12
 ---
 
 ## Progression
-Phases 1 et 2 terminées (code). Phase 2 non commitée au moment du park. Phases 3 et 4 à faire.
+Phases 1 et 2 commitées. Phase 3 terminée (code, build vert, 100 tests), non commitée au moment du park. Phase 4 à faire.
 
 ## Divergences vs plan
-- `CurrentSettings` garde `hiddenPodcasts` (migration de `borrowedSources` tant que `borrowedPodcasts` est `null`) ; seul `setPodcastShown` a été retiré.
-- Écran d'accueil vide : l'icône bibliothèque au-dessus du texte est remplacée par le champ d'étoiles des pages de présentation (demande de l'utilisateur) ; `aroli_accueil_vide.jpg` supprimée (orpheline).
-- Vérifications de la phase 2 faites sur l'émulateur seulement (la boîte kiosque n'est pas touchée) ; `/df-assert` en Agent vierge sauté (choix de l'utilisateur, option 2).
+- `CurrentSettings` garde `hiddenPodcasts` (migration) ; seul `setPodcastShown` a été retiré (phase 2).
+- Accueil vide : étoiles à la place de l'icône (demande de l'utilisateur, phase 2).
+- Phase 3 : nouveau `FreeSpaceDialog` dans `ui/PositionDialog.kt` (le texte de `RemoveDialog` parle d'un livre) ; `PodcastEntry` porte `downloadedBytes`.
+- Vérifications sur l'émulateur seulement ; `/df-assert` en Agent vierge sauté (choix de l'utilisateur).
 
 ## Découvertes
-- `df-docs/tests.md` existe : `unit` = `sh ./gradlew testDebugUnitTest`.
-- Les adresses empruntées sont triées selon la liste connue, puis par ordre alphabétique.
-- Collision de nom à surveiller en phase 4 : `catalogue(known, borrowed)` (PodcastBorrow.kt, phase 2) et la future `catalogue(response, fallback)`.
+- `df-docs/tests.md` : `unit` = `sh ./gradlew testDebugUnitTest`.
+- Collision de nom à surveiller en phase 4 : `catalogue(known, borrowed)` (PodcastBorrow.kt) et la future `catalogue(response, fallback)`.
+- Test visuel de la phase 3 : faux fichier de 5 Mo via `run-as` dans `no_backup/podcasts/audio/odyssees` → bouton « Libérer 5.2 MB », dialogue, fichier effacé, bouton disparu.
+- L'émulateur montre 0 émission empruntée (Odyssées « Emprunter ») alors que 9 l'étaient lors du test de migration : à ne pas oublier si la migration est revue.
+
+## Critères restés manuels (non vérifiés)
+- Phase 2 : retirer garde épisodes et positions, ré-emprunter les restitue ; données effacées + podcasts activés → accueil sans podcast.
+- Phase 3 : bandeau d'espace libre mis à jour après libération ; ré-emprunter une émission libérée montre ses épisodes à retélécharger, positions conservées.
 
 ## Prochaine action
-Commiter la phase 2, puis phase 3 : `episodesSize` / `freeEpisodes` dans `PodcastRepository.kt` et bouton « Libérer … » dans l'onglet Podcasts.
-
-## Critères de phase 2 restés manuels (non vérifiés)
-- Retirer garde les épisodes et positions, ré-emprunter les restitue.
-- Données effacées + podcasts activés : accueil sans podcast.
-- Moitié du critère menu parent : l'interrupteur coupe bien les podcasts de l'accueil.
+Commiter la phase 3, puis phase 4 : `podcasts.txt` sur Koofr (lecture ≤64 Ko, https, 100 émissions, `catalogue(response, fallback)` pure), README.
 
 ## Fichiers touchés
-- `data/PodcastRepository.kt`, `data/PodcastList.kt`, `data/PodcastBorrow.kt`, `data/AppSettings.kt` — dépôt, catalogue, emprunts
-- `RepositoryFactory.kt`, `AroliApp.kt`, `LibraryViewModel.kt` — branchement
-- `ui/LibraryScreen.kt`, `ui/StoryStrip.kt`, `ui/ParentSettingsScreen.kt`, `ui/ParentSettingsStyle.kt`, `ParentMenu.kt` — onglets, accueil vide, menu parent
-- `res/drawable/ic_set_expand.xml`, `res/drawable-nodpi/aroli_accueil_vide.jpg` — supprimés
-- `PodcastRepositoryTest.kt`, `PodcastBorrowTest.kt` — preuves
+- `data/PodcastRepository.kt` — `episodesSize`, `freeEpisodes`
+- `LibraryViewModel.kt` — `downloadedBytes`, `freePodcast`
+- `ui/LibraryScreen.kt`, `ui/PositionDialog.kt`, `AroliApp.kt` — bouton, `FreeSpaceDialog`, branchement
+- `PodcastRepositoryTest.kt` — deux tests

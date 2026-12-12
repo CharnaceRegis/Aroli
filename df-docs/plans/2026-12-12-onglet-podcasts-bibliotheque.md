@@ -95,11 +95,11 @@ dans le téléphone ni passer par adb.
 **Quoi** : sur la carte de chaque émission de l'onglet, un second bouton « Libérer 340 Mo » apparaît quand elle a des épisodes téléchargés, qu'elle soit empruntée ou non. Il supprime les fichiers `audio/<id>/` de cette émission (épisodes et `.part`), et seulement eux : le flux en cache, les positions d'écoute, les autres émissions et les livres ne bougent pas. Même confirmation que pour retirer un livre (`RemoveDialog`, déjà dans la bibliothèque). Deux fonctions dans `PodcastRepository.kt`, à côté de `purgeEpisodes` : `episodesSize(directory, sourceId): Long` et `freeEpisodes(directory, sourceId)`. L'espace libre du bandeau se met à jour.
 
 **Acceptance criteria** :
-- [ ] `episodesSize` additionne les fichiers de l'émission, 0 si le dossier n'existe pas → unit : `PodcastRepositoryTest.kt` (dossier temporaire)
-- [ ] `freeEpisodes` supprime les épisodes et les `.part` de cette émission, pas ceux d'une autre ni son flux `<id>.xml` → unit : `PodcastRepositoryTest.kt` (dossier temporaire)
-- [ ] Le bouton n'apparaît que si l'émission a des épisodes ; il affiche leur taille → manuel : écran Android, vérifié sur l'émulateur
+- [x] `episodesSize` additionne les fichiers de l'émission, 0 si le dossier n'existe pas → unit : `PodcastRepositoryTest.kt` (dossier temporaire)
+- [x] `freeEpisodes` supprime les épisodes et les `.part` de cette émission, pas ceux d'une autre ni son flux `<id>.xml` → unit : `PodcastRepositoryTest.kt` (dossier temporaire)
+- [x] Le bouton n'apparaît que si l'émission a des épisodes ; il affiche leur taille → manuel : écran Android, vérifié sur l'émulateur
 - [ ] Libérer l'espace d'une émission retirée de l'accueil rend de l'espace (bandeau mis à jour) ; la ré-emprunter montre ses épisodes à retélécharger, positions conservées → manuel : écran Android, vérifié sur l'émulateur
-- [ ] Le projet compile et les tests restent verts → unit : `sh ./gradlew testDebugUnitTest assembleRelease lintDebug`
+- [x] Le projet compile et les tests restent verts → unit : `sh ./gradlew testDebugUnitTest assembleRelease lintDebug`
 
 **Done quand** : build release signé installé, un téléchargement libéré vu à l'écran avec l'espace rendu.
 

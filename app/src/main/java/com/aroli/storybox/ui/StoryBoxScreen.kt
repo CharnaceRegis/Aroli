@@ -186,7 +186,7 @@ fun StoryBoxScreen(
 
 /** Médaillon rond : le choisi est cerclé de crème, l'autre s'efface. Inactif, il est nettement éteint. */
 @Composable
-private fun FilterButton(icon: Int, label: String, selected: Boolean, dimmed: Boolean, enabled: Boolean, onClick: () -> Unit) {
+internal fun FilterButton(icon: Int, label: String, selected: Boolean, dimmed: Boolean, enabled: Boolean, onClick: () -> Unit) {
     Image(
         painter = painterResource(icon),
         contentDescription = label,

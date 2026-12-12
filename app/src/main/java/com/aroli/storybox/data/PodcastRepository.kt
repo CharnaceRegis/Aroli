@@ -119,6 +119,15 @@ internal fun purgeEpisodes(directory: File, sourceId: String, feed: PodcastFeed)
     File(directory, "audio/$sourceId").listFiles()?.filterNot { it.name in keep }?.forEach { it.delete() }
 }
 
+/** Octets des épisodes téléchargés (et des téléchargements en cours) d'une émission. */
+internal fun episodesSize(directory: File, sourceId: String): Long =
+    File(directory, "audio/$sourceId").listFiles()?.sumOf { it.length() } ?: 0L
+
+/** Efface les épisodes et les `.part` d'une émission ; le flux en cache et les positions d'écoute restent. */
+internal fun freeEpisodes(directory: File, sourceId: String) {
+    File(directory, "audio/$sourceId").listFiles()?.forEach { it.delete() }
+}
+
 private val client by lazy {
     OkHttpClient.Builder()
         .followSslRedirects(false)  // jamais de redirection vers HTTP

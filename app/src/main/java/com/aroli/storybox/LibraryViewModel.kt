@@ -22,6 +22,8 @@ import com.aroli.storybox.data.borrow
 import com.aroli.storybox.data.catalogue
 import com.aroli.storybox.data.cleanTitle
 import com.aroli.storybox.data.coverName
+import com.aroli.storybox.data.episodesSize
+import com.aroli.storybox.data.freeEpisodes
 import com.aroli.storybox.data.libraryRequest
 import com.aroli.storybox.data.listLibrary
 import com.aroli.storybox.data.naturalOrder
@@ -59,7 +61,7 @@ class LibraryBook(val name: String, val files: List<LibraryEntry>, val coverUrl:
 }
 
 /** Une émission du catalogue, avec la jaquette de son flux quand il est déjà en cache. */
-class PodcastEntry(val source: PodcastSource, val imageUrl: String?)
+class PodcastEntry(val source: PodcastSource, val imageUrl: String?, val downloadedBytes: Long)
 
 /** Sans le mot de passe : l'écran n'a pas à le connaître. */
 data class LibraryUiState(
@@ -131,7 +133,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
             val known = podcastSources(context, folder, STARTER_PODCASTS)
             // Un podcast ajouté prend le titre de son flux : le tri se fait sur le nom final.
             fun named(list: List<PodcastSource>) = list.map { it.copy(name = podcastName(directory, it)) }
-            val entries = catalogue(named(known), named(borrowed)).map { PodcastEntry(it, readFeed(directory, it)?.imageUrl) }
+            val entries = catalogue(named(known), named(borrowed)).map { PodcastEntry(it, readFeed(directory, it)?.imageUrl, episodesSize(directory, it.id)) }
             _state.update { it.copy(podcasts = entries, borrowedPodcasts = borrowed.map { s -> s.url }.toSet()) }
         }
     }
@@ -199,6 +201,20 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
 
     /** Retirer ne fait que masquer : le flux, les épisodes téléchargés et les positions restent. */
     fun returnPodcast(source: PodcastSource) = changePodcasts { unborrow(it, source.url) }
+
+    /** Efface les épisodes téléchargés d'une émission, empruntée ou non. */
+    fun freePodcast(source: PodcastSource) {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { freeEpisodes(getApplication<Application>().podcastDirectory, source.id) }
+            _state.update { state ->
+                state.copy(
+                    podcasts = state.podcasts.map { if (it.source.url == source.url) PodcastEntry(it.source, it.imageUrl, 0) else it },
+                    boxChanges = state.boxChanges + 1,  // l'accueil relit ses épisodes
+                )
+            }
+            storage?.let { readBox(it, purge = false) }  // le bandeau d'espace libre
+        }
+    }
 
     private fun changePodcasts(change: (Set<String>) -> Set<String>) {
         viewModelScope.launch {
