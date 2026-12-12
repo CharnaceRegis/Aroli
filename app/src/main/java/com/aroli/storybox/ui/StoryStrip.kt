@@ -71,6 +71,12 @@ import kotlin.random.Random
 private val CardWidth = 140.dp
 private val SidePadding = 24.dp
 
+// Traînée de poussière d'étoiles de la carte choisie : ce que l'image dépasse de la carte.
+// LazyRow coupe au-delà de SidePadding sur les côtés et de 30 dp en haut et en bas.
+private val TrailSide = 23.dp
+private val TrailTop = 29.dp
+private val TrailBottom = 27.dp
+
 // Entrée des vignettes après l'ouverture : l'une après l'autre, avec un léger rebond.
 private const val POP_START_MILLIS = 500  // le temps que l'ouverture s'efface
 private const val POP_STAGGER_MILLIS = 130
@@ -114,7 +120,6 @@ internal fun StoryStrip(
     }
     val listState = rememberLazyListState(currentIndex.coerceAtLeast(0), centering)
     val liseret = painterResource(id = R.drawable.aroli_liseret)
-    val liseretOverflow = with(LocalDensity.current) { 12.dp.toPx() }
     LaunchedEffect(listState.isScrollInProgress) { onBrowse() }
     // Au changement de filtre, retour au début : sinon la liste reste accrochée à la vignette
     // qu'on regardait et celles qui reviennent se rangent hors de l'écran, à gauche.
@@ -198,11 +203,10 @@ internal fun StoryStrip(
                                 scaleX = 0.5f + 0.5f * PopEasing.transform(t)
                                 scaleY = scaleX
                             }
-                            // Le liseret déborde un peu de la carte : ses feuilles chevauchent le bord.
                             .drawWithContent {
                                 drawContent()
-                                if (current) translate(-liseretOverflow, -liseretOverflow) {
-                                    with(liseret) { draw(Size(size.width + 2 * liseretOverflow, size.height + 2 * liseretOverflow)) }
+                                if (current) translate(-TrailSide.toPx(), -TrailTop.toPx()) {
+                                    with(liseret) { draw(Size(size.width + 2 * TrailSide.toPx(), size.height + (TrailTop + TrailBottom).toPx())) }
                                 }
                             }
                             .combinedClickable(
