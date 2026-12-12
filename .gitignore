@@ -12,11 +12,6 @@ captures/
 *.apk
 *.aab
 
-### Story Manager Server ###
-# Node.js dependencies in content folder
-content/node_modules/
-content/package-lock.json
-
 ### Python ###
 .venv/
 __pycache__/

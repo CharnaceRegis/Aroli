@@ -14,7 +14,6 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
 import com.aroli.storybox.data.AppSettings
-import com.aroli.storybox.data.ContentMode
 import com.aroli.storybox.player.PlayerViewModel
 import com.aroli.storybox.ui.AroliTheme
 import kotlinx.coroutines.launch
@@ -39,7 +38,6 @@ class MainActivity : ComponentActivity() {
             )
             lifecycleScope.launch {
                 appSettings.setFolderUri(uri.toString())
-                appSettings.setMode(ContentMode.LOCAL)
             }
         }
     }

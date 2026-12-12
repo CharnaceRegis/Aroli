@@ -21,7 +21,6 @@ import androidx.compose.ui.platform.LocalView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.aroli.storybox.data.AppSettings
-import com.aroli.storybox.data.ContentMode
 import com.aroli.storybox.data.presentationItems
 import com.aroli.storybox.data.presentationVisible
 import com.aroli.storybox.data.refreshPodcastFeeds
@@ -67,7 +66,6 @@ fun AroliApp(
 
     var showSettings by remember { mutableStateOf(false) }
     var showCodeDialog by remember { mutableStateOf(false) }
-    var showManageStories by remember { mutableStateOf(false) }
     var showLibrary by remember { mutableStateOf(false) }
     var showInfo by remember { mutableStateOf(false) }
     var forceReloadKey by remember { mutableStateOf(0) }
@@ -76,9 +74,6 @@ fun AroliApp(
     var lastInteractionTime by remember { mutableStateOf(System.currentTimeMillis()) }
     var sleepCheckTimer by remember { mutableStateOf(0L) }  // Track sleep check cycles
     var currentTime by remember { mutableStateOf("") }  // Current time display string
-
-    // Le bouton « Bibliothèque » est toujours là : sans compte ni dossier, elle propose déjà des podcasts.
-    val libraryAvailable = settings.mode == ContentMode.LOCAL
 
     fun onInteraction() {
         lastInteractionTime = System.currentTimeMillis()
@@ -119,8 +114,7 @@ fun AroliApp(
     // Seul chargement de la liste : au démarrage, quand un réglage change et à la fermeture
     // du menu parent (le dossier ou podcasts.txt ont pu changer). Rien tant que le menu est ouvert.
     LaunchedEffect(
-        settings.mode, settings.folderUri, settings.contentUrl, settings.userAge, settings.storyLanguage,
-        settings.selectedStoryIds, settings.podcastsEnabled, settings.borrowedPodcasts, forceReloadKey, showSettings,
+        settings.folderUri, settings.podcastsEnabled, settings.borrowedPodcasts, forceReloadKey, showSettings,
     ) {
         if (showSettings) return@LaunchedEffect
         val repository = activity.buildRepository(settings)
@@ -201,8 +195,6 @@ fun AroliApp(
                 showSleepMode = false
                 onInteraction()
             })
-        } else if (showManageStories) {
-            StoryPicker(activity, appSettings, settings, onClose = { showManageStories = false })
         } else if (showSettings) {
             ParentMenu(
                 activity = activity,
@@ -210,8 +202,6 @@ fun AroliApp(
                 settings = settings,
                 listenedMs = listenedMs,
                 onPickFolder = onPickFolder,
-                onReload = { forceReloadKey += 1 },
-                onManageStories = { showManageStories = true },
                 onClose = {
                     showSettings = false
                     onInteraction()
@@ -260,7 +250,7 @@ fun AroliApp(
         } else if (showInfo && blocked == false) {
             // Relecture voulue par l'enfant : la liste se rejoue, rien n'est écrit dans les réglages.
             PresentationScreen(
-                items = presentationItems(hasLibrary = libraryAvailable),
+                items = presentationItems(hasLibrary = true),
                 replay = true,
                 onDone = {
                     showInfo = false
@@ -269,7 +259,7 @@ fun AroliApp(
             )
         } else if (presentationVisible(presentationPending, opening, blocked)) {
             PresentationScreen(
-                items = presentationItems(hasLibrary = libraryAvailable),
+                items = presentationItems(hasLibrary = true),
                 onDone = {
                     presentationPending = false
                     onInteraction()
@@ -295,20 +285,20 @@ fun AroliApp(
                 onOpenLibrary = {
                     libraryViewModel.open()
                     showLibrary = true
-                }.takeIf { libraryAvailable },
+                },
             )
         }
 
         // L'ouverture recouvre tout et s'efface en fondu sur l'écran suivant.
         AnimatedVisibility(
-            visible = opening && !showSleepMode && !showSettings && !showManageStories && blocked != true,
+            visible = opening && !showSleepMode && !showSettings && blocked != true,
             enter = EnterTransition.None,
             exit = fadeOut(tween(INTRO_FADE_MILLIS)),
         ) {
             LoadingScreen()
         }
 
-        if (!showSettings && !showManageStories) {
+        if (!showSettings) {
             TimeWarningBanner(
                 remainingMinutes = remaining,
                 blocked = blocked == true,

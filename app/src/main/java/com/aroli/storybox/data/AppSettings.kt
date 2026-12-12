@@ -12,7 +12,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
-import java.io.File
 import java.util.Objects
 
 /** Default parent PIN (changeable in Parent Settings, not meant as real security - just a kid-proof gate). */
@@ -23,8 +22,6 @@ const val BACKUP_PARENT_CODE = "568749"
 
 private val Context.dataStore by preferencesDataStore(name = "aroli_settings")
 
-enum class ContentMode { LOCAL, WEB }
-
 /**
  * DataStore-backed app settings: content mode, persisted local folder URI, and the
  * last-played story index (reboot-persisted bookmark).
@@ -32,13 +29,9 @@ enum class ContentMode { LOCAL, WEB }
 class AppSettings(private val context: Context) {
 
     private object Keys {
-        val MODE = stringPreferencesKey("content_mode")
         val FOLDER_URI = stringPreferencesKey("folder_uri")
-        val CONTENT_URL = stringPreferencesKey("content_url")  // Web mode story source
         val LAST_INDEX = intPreferencesKey("last_index")
-        val USER_AGE = intPreferencesKey("user_age")
         val PARENT_CODE = stringPreferencesKey("parent_code")
-        val STORY_LANGUAGE = stringPreferencesKey("story_language")  // ISO 639-1 code: "fr", "en", etc.
         val SLEEP_TIMEOUT_MINUTES = intPreferencesKey("sleep_timeout_minutes")  // Auto-sleep timeout in minutes (default 10)
         val SHOW_BATTERY_PERCENTAGE = booleanPreferencesKey("show_battery_percentage")  // Show/hide battery percentage (default true)
         val SHOW_PRESENTATION = booleanPreferencesKey("show_presentation")  // Présentation au prochain lancement (défaut true)
@@ -59,11 +52,6 @@ class AppSettings(private val context: Context) {
         val KOOFR_EMAIL = stringPreferencesKey("koofr_email")
         // En clair dans l'espace privé de l'appli (ADR 001) ; allowBackup="false" l'y retient.
         val KOOFR_PASSWORD = stringPreferencesKey("koofr_password")
-        val SELECTED_STORY_IDS = stringSetPreferencesKey("selected_story_ids")  // Web mode: parent-picked subset. Key absent = not configured yet (show all).
-    }
-
-    val mode: Flow<ContentMode> = context.dataStore.data.map { prefs ->
-        prefs[Keys.MODE]?.let { runCatching { ContentMode.valueOf(it) }.getOrNull() } ?: ContentMode.LOCAL
     }
 
     /** Chapitres de livres écoutés jusqu'au bout. */
@@ -75,13 +63,7 @@ class AppSettings(private val context: Context) {
 
     val folderUri: Flow<String?> = context.dataStore.data.map { it[Keys.FOLDER_URI] }
 
-    val contentUrl: Flow<String> = context.dataStore.data.map { it[Keys.CONTENT_URL] ?: DEFAULT_CONTENT_URL }
-
-    val userAge: Flow<Int?> = context.dataStore.data.map { it[Keys.USER_AGE] }
-
     val parentCode: Flow<String> = context.dataStore.data.map { it[Keys.PARENT_CODE] ?: DEFAULT_PARENT_CODE }
-
-    val storyLanguage: Flow<String> = context.dataStore.data.map { it[Keys.STORY_LANGUAGE] ?: "fr" }  // Default to French
 
     val sleepTimeoutMinutes: Flow<Int> = context.dataStore.data.map { it[Keys.SLEEP_TIMEOUT_MINUTES] ?: 10 }  // Default to 10 minutes
 
@@ -102,9 +84,6 @@ class AppSettings(private val context: Context) {
     val showTimeDisplay: Flow<Boolean> = context.dataStore.data.map { it[Keys.SHOW_TIME_DISPLAY] ?: true }  // Default to true
 
     val maxVolumePercent: Flow<Int> = context.dataStore.data.map { it[Keys.MAX_VOLUME_PERCENT] ?: 100 }  // Default to 100 (no cap)
-
-    // Null = parent hasn't configured a selection yet - treat as "show all" (backward compatible default).
-    val selectedStoryIds: Flow<Set<String>?> = context.dataStore.data.map { it[Keys.SELECTED_STORY_IDS] }
 
     val podcastsEnabled: Flow<Boolean> = context.dataStore.data.map { it[Keys.PODCASTS_ENABLED] ?: false }
 
@@ -189,21 +168,8 @@ class AppSettings(private val context: Context) {
         context.dataStore.edit { it[Keys.PODCASTS_ENABLED] = enabled }
     }
 
-    suspend fun setMode(mode: ContentMode) {
-        context.dataStore.edit { it[Keys.MODE] = mode.name }
-    }
-
     suspend fun setFolderUri(uri: String) {
         context.dataStore.edit { it[Keys.FOLDER_URI] = uri }
-    }
-
-    /** Switches story source: the cache and the story selection belong to the previous one. */
-    suspend fun setContentUrl(url: String) {
-        clearCache()
-        context.dataStore.edit {
-            it[Keys.CONTENT_URL] = url
-            it.remove(Keys.SELECTED_STORY_IDS)
-        }
     }
 
     val lastIndex: Flow<Int> = context.dataStore.data.map { it[Keys.LAST_INDEX] ?: 0 }
@@ -212,18 +178,8 @@ class AppSettings(private val context: Context) {
         context.dataStore.edit { it[Keys.LAST_INDEX] = index }
     }
 
-    suspend fun setUserAge(age: Int?) {
-        context.dataStore.edit {
-            if (age == null) it.remove(Keys.USER_AGE) else it[Keys.USER_AGE] = age
-        }
-    }
-
     suspend fun setParentCode(code: String) {
         context.dataStore.edit { it[Keys.PARENT_CODE] = code }
-    }
-
-    suspend fun setStoryLanguage(language: String) {
-        context.dataStore.edit { it[Keys.STORY_LANGUAGE] = language }
     }
 
     suspend fun setSleepTimeoutMinutes(minutes: Int) {
@@ -251,10 +207,6 @@ class AppSettings(private val context: Context) {
         context.dataStore.edit { it[Keys.MAX_VOLUME_PERCENT] = percent.coerceIn(0, 100) }
     }
 
-    suspend fun setSelectedStoryIds(ids: Set<String>) {
-        context.dataStore.edit { it[Keys.SELECTED_STORY_IDS] = ids }
-    }
-
     val libraryEmail: Flow<String> = context.dataStore.data.map { it[Keys.KOOFR_EMAIL].orEmpty() }
 
     val libraryConfigured: Flow<Boolean> = context.dataStore.data.map {
@@ -279,11 +231,5 @@ class AppSettings(private val context: Context) {
             it[Keys.KOOFR_EMAIL] = email.trim()
             if (password.isNotBlank()) it[Keys.KOOFR_PASSWORD] = password.trim()
         }
-    }
-
-    /** Clears the on-disk manifest + downloaded-audio cache used by GitHubContentRepository. */
-    fun clearCache() {
-        File(context.cacheDir, "audio").deleteRecursively()
-        File(context.cacheDir, "manifest.json").delete()
     }
 }

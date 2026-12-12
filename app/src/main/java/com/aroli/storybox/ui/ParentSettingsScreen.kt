@@ -59,7 +59,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.aroli.storybox.data.ContentMode
 import com.aroli.storybox.data.LibraryCheck
 import com.aroli.storybox.data.ListeningHours
 import com.aroli.storybox.data.PODCASTS_SAMPLE_NAME
@@ -70,10 +69,7 @@ import kotlinx.coroutines.launch
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ParentSettingsScreen(
-    mode: ContentMode,
-    onModeChange: (ContentMode) -> Unit,
     onPickFolder: () -> Unit,
-    onClearCache: () -> Unit,
     sleepTimeoutMinutes: Int,
     onSleepTimeoutChange: (Int) -> Unit,
     showBatteryPercentage: Boolean,
@@ -89,14 +85,11 @@ fun ParentSettingsScreen(
     onShowPresentationChange: (Boolean) -> Unit,
     maxVolumePercent: Int,
     onMaxVolumePercentChange: (Int) -> Unit,
-    onManageStories: () -> Unit,
     onChangeCode: (String) -> Unit,
     onQuitApp: () -> Unit,
     onRemoveKiosk: (() -> Unit)?,
     onClose: () -> Unit,
     folderUri: String?,
-    contentUrl: String,
-    onContentUrlChange: (String) -> Unit,
     podcastsEnabled: Boolean,
     onPodcastsEnabledChange: (Boolean) -> Unit,
     libraryEmail: String,
@@ -116,8 +109,6 @@ fun ParentSettingsScreen(
         activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         onDispose { previous?.let { activity.requestedOrientation = it } }
     }
-
-    LaunchedEffect(mode) { if (mode == ContentMode.WEB) onModeChange(ContentMode.LOCAL) }
 
     ParentSettingsTheme {
         Column(
@@ -156,7 +147,7 @@ fun ParentSettingsScreen(
                 }
             }
 
-            // Dossier des histoires : seul mode proposé (le mode web n'est plus accessible d'ici)
+            // Dossier des histoires
             SettingsCard {
                 SettingTitle(R.drawable.ic_set_storage, "Dossier des histoires")
                 TileButton("Choisir le dossier", onPickFolder)
@@ -259,13 +250,11 @@ fun ParentSettingsScreen(
                 ListeningHoursCard(listeningHours, onListeningHoursChange)
             }
 
-            // Actions : code, Wi-Fi, cache, sortie
+            // Actions : code, Wi-Fi, sortie
             SettingsCard(contentPadding = PaddingValues(vertical = 4.dp), spacing = 0.dp) {
                 ActionRow(R.drawable.ic_set_key, "Changer le code parental", { showChangeCodeDialog = true })
                 HorizontalDivider(color = ParentBorder)
                 ActionRow(R.drawable.ic_set_wifi, "Wi-Fi", { showWifi = true })
-                HorizontalDivider(color = ParentBorder)
-                ActionRow(R.drawable.ic_set_delete, "Vider le cache", onClearCache)
                 HorizontalDivider(color = ParentBorder)
                 ActionRow(R.drawable.ic_set_exit, "Quitter l'application", onQuitApp)
                 // Visible seulement quand Aroli est Device Owner
