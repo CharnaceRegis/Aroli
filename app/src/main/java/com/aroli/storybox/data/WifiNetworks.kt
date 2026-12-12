@@ -38,7 +38,7 @@ fun visibleNetworks(scanned: List<ScannedNetwork>): List<WifiNetwork> =
 
 /** Rend au parent le choix de la permission avant de renoncer au Device Owner. */
 fun releaseWifiLocationPermission(context: Context) {
-    val dpm = context.getSystemService(DevicePolicyManager::class.java) ?: returnessai tip top
+    val dpm = context.getSystemService(DevicePolicyManager::class.java) ?: return
     if (!dpm.isDeviceOwnerApp(context.packageName)) return
     dpm.setPermissionGrantState(
         ComponentName(context, AdminReceiver::class.java),
