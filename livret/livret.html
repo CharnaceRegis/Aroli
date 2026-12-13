@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>Aroli, la boîte à histoires</title>
 <style>
-  /* A5 : une page HTML = une page imprimée. 16 pages = 8 feuilles recto-verso : recto = écran d'ouverture aux couleurs du livret, verso = contenu. */
+  /* A5 : une page HTML = une page imprimée. 8 pages = 2 feuilles A4 pliées (voir build.sh) ; garder un multiple de 4. */
   @page { size: 148mm 210mm; margin: 0; }
   * { box-sizing: border-box; }
   html, body { margin: 0; background: #1a1612; }
@@ -39,27 +39,9 @@
   .couv .sous { font-size: 14pt; font-style: italic; color: #d9c898; margin-bottom: 16mm; }
   .couv p.sous { font-size: 16pt; margin-bottom: 0; }
   .fin { text-align: center; color: #c9b88f; font-style: italic; }
-  /* recto : l'écran d'ouverture de l'application, sans cadre */
-  .recto { background: #1a1612; padding: 0; align-items: center; text-align: center; color: #f1d9a0; font-family: Georgia, "Times New Roman", serif; }
-  .recto .aroli { font-size: 57pt; line-height: 1.1; }
-  .recto .boite { font-size: 20pt; opacity: .8; }
 </style>
 </head>
 <body>
-
-<section class="page recto">
-  <svg viewBox="0 0 360 200" width="130mm" height="72.2mm" style="overflow:visible" aria-hidden="true">
-    <defs>
-      <radialGradient id="halo1"><stop offset=".6" stop-color="#f1d9a0" stop-opacity=".3"/><stop offset="1" stop-color="#f1d9a0" stop-opacity="0"/></radialGradient>
-      <clipPath id="med1"><circle cx="180" cy="100" r="94.4"/></clipPath>
-    </defs>
-    <circle cx="180" cy="100" r="145" fill="url(#halo1)"/>
-    <g fill="#f1d9a0"><path d="M43.2 31.0Q43.2 40.0 52.2 40.0Q43.2 40.0 43.2 49.0Q43.2 40.0 34.2 40.0Q43.2 40.0 43.2 31.0Z"/><path d="M64.8 142.0Q64.8 148.0 70.8 148.0Q64.8 148.0 64.8 154.0Q64.8 148.0 58.8 148.0Q64.8 148.0 64.8 142.0Z"/><path d="M14.4 96.0Q14.4 100.0 18.4 100.0Q14.4 100.0 14.4 104.0Q14.4 100.0 10.4 100.0Q14.4 100.0 14.4 96.0Z"/><path d="M306.0 17.0Q306.0 24.0 313.0 24.0Q306.0 24.0 306.0 31.0Q306.0 24.0 299.0 24.0Q306.0 24.0 306.0 17.0Z"/><path d="M338.4 94.0Q338.4 104.0 348.4 104.0Q338.4 104.0 338.4 114.0Q338.4 104.0 328.4 104.0Q338.4 104.0 338.4 94.0Z"/><path d="M288.0 163.0Q288.0 168.0 293.0 168.0Q288.0 168.0 288.0 173.0Q288.0 168.0 283.0 168.0Q288.0 168.0 288.0 163.0Z"/></g>
-    <image href="renard.jpg" x="80" y="0" width="200" height="200" clip-path="url(#med1)"/>
-  </svg>
-  <div class="aroli">Aroli</div>
-  <div class="boite">la boîte à histoires</div>
-</section>
 
 <!-- 1. couverture -->
 <section class="page couv">
@@ -77,20 +59,6 @@
   <p class="sous" style="margin:0">Pour <span class="ligne"></span></p>
 </section>
 
-<section class="page recto">
-  <svg viewBox="0 0 360 200" width="130mm" height="72.2mm" style="overflow:visible" aria-hidden="true">
-    <defs>
-      <radialGradient id="halo2"><stop offset=".6" stop-color="#f1d9a0" stop-opacity=".3"/><stop offset="1" stop-color="#f1d9a0" stop-opacity="0"/></radialGradient>
-      <clipPath id="med2"><circle cx="180" cy="100" r="94.4"/></clipPath>
-    </defs>
-    <circle cx="180" cy="100" r="145" fill="url(#halo2)"/>
-    <g fill="#f1d9a0"><path d="M43.2 31.0Q43.2 40.0 52.2 40.0Q43.2 40.0 43.2 49.0Q43.2 40.0 34.2 40.0Q43.2 40.0 43.2 31.0Z"/><path d="M64.8 142.0Q64.8 148.0 70.8 148.0Q64.8 148.0 64.8 154.0Q64.8 148.0 58.8 148.0Q64.8 148.0 64.8 142.0Z"/><path d="M14.4 96.0Q14.4 100.0 18.4 100.0Q14.4 100.0 14.4 104.0Q14.4 100.0 10.4 100.0Q14.4 100.0 14.4 96.0Z"/><path d="M306.0 17.0Q306.0 24.0 313.0 24.0Q306.0 24.0 306.0 31.0Q306.0 24.0 299.0 24.0Q306.0 24.0 306.0 17.0Z"/><path d="M338.4 94.0Q338.4 104.0 348.4 104.0Q338.4 104.0 338.4 114.0Q338.4 104.0 328.4 104.0Q338.4 104.0 338.4 94.0Z"/><path d="M288.0 163.0Q288.0 168.0 293.0 168.0Q288.0 168.0 288.0 173.0Q288.0 168.0 283.0 168.0Q288.0 168.0 288.0 163.0Z"/></g>
-    <image href="renard.jpg" x="80" y="0" width="200" height="200" clip-path="url(#med2)"/>
-  </svg>
-  <div class="aroli">Aroli</div>
-  <div class="boite">la boîte à histoires</div>
-</section>
-
 <!-- 2. bienvenue -->
 <section class="page">
   <h2><small>Pour toi</small>Bienvenue</h2>
@@ -98,20 +66,6 @@
   <p>Dedans, il y a des <b>livres</b> à écouter, chapitre après chapitre, et des <b>podcasts</b>, des émissions qui s'enrichissent d'un nouvel épisode de temps en temps.</p>
   <p>Tu choisis ce qui te donne envie, tu t'installes, et tu écoutes. Si tu t'arrêtes au milieu, la boîte se souvient d'où tu étais.</p>
   <p class="petit centre" style="margin-top:12mm">Bonne écoute.</p>
-</section>
-
-<section class="page recto">
-  <svg viewBox="0 0 360 200" width="130mm" height="72.2mm" style="overflow:visible" aria-hidden="true">
-    <defs>
-      <radialGradient id="halo3"><stop offset=".6" stop-color="#f1d9a0" stop-opacity=".3"/><stop offset="1" stop-color="#f1d9a0" stop-opacity="0"/></radialGradient>
-      <clipPath id="med3"><circle cx="180" cy="100" r="94.4"/></clipPath>
-    </defs>
-    <circle cx="180" cy="100" r="145" fill="url(#halo3)"/>
-    <g fill="#f1d9a0"><path d="M43.2 31.0Q43.2 40.0 52.2 40.0Q43.2 40.0 43.2 49.0Q43.2 40.0 34.2 40.0Q43.2 40.0 43.2 31.0Z"/><path d="M64.8 142.0Q64.8 148.0 70.8 148.0Q64.8 148.0 64.8 154.0Q64.8 148.0 58.8 148.0Q64.8 148.0 64.8 142.0Z"/><path d="M14.4 96.0Q14.4 100.0 18.4 100.0Q14.4 100.0 14.4 104.0Q14.4 100.0 10.4 100.0Q14.4 100.0 14.4 96.0Z"/><path d="M306.0 17.0Q306.0 24.0 313.0 24.0Q306.0 24.0 306.0 31.0Q306.0 24.0 299.0 24.0Q306.0 24.0 306.0 17.0Z"/><path d="M338.4 94.0Q338.4 104.0 348.4 104.0Q338.4 104.0 338.4 114.0Q338.4 104.0 328.4 104.0Q338.4 104.0 338.4 94.0Z"/><path d="M288.0 163.0Q288.0 168.0 293.0 168.0Q288.0 168.0 288.0 173.0Q288.0 168.0 283.0 168.0Q288.0 168.0 288.0 163.0Z"/></g>
-    <image href="renard.jpg" x="80" y="0" width="200" height="200" clip-path="url(#med3)"/>
-  </svg>
-  <div class="aroli">Aroli</div>
-  <div class="boite">la boîte à histoires</div>
 </section>
 
 <!-- 3. écouter -->
@@ -127,20 +81,6 @@
   <p class="petit">Il peut arriver que la boîte te dise «&nbsp;pas maintenant&nbsp;» : les parents ont réglé des moments d'écoute. Ce n'est pas une panne.</p>
 </section>
 
-<section class="page recto">
-  <svg viewBox="0 0 360 200" width="130mm" height="72.2mm" style="overflow:visible" aria-hidden="true">
-    <defs>
-      <radialGradient id="halo4"><stop offset=".6" stop-color="#f1d9a0" stop-opacity=".3"/><stop offset="1" stop-color="#f1d9a0" stop-opacity="0"/></radialGradient>
-      <clipPath id="med4"><circle cx="180" cy="100" r="94.4"/></clipPath>
-    </defs>
-    <circle cx="180" cy="100" r="145" fill="url(#halo4)"/>
-    <g fill="#f1d9a0"><path d="M43.2 31.0Q43.2 40.0 52.2 40.0Q43.2 40.0 43.2 49.0Q43.2 40.0 34.2 40.0Q43.2 40.0 43.2 31.0Z"/><path d="M64.8 142.0Q64.8 148.0 70.8 148.0Q64.8 148.0 64.8 154.0Q64.8 148.0 58.8 148.0Q64.8 148.0 64.8 142.0Z"/><path d="M14.4 96.0Q14.4 100.0 18.4 100.0Q14.4 100.0 14.4 104.0Q14.4 100.0 10.4 100.0Q14.4 100.0 14.4 96.0Z"/><path d="M306.0 17.0Q306.0 24.0 313.0 24.0Q306.0 24.0 306.0 31.0Q306.0 24.0 299.0 24.0Q306.0 24.0 306.0 17.0Z"/><path d="M338.4 94.0Q338.4 104.0 348.4 104.0Q338.4 104.0 338.4 114.0Q338.4 104.0 328.4 104.0Q338.4 104.0 338.4 94.0Z"/><path d="M288.0 163.0Q288.0 168.0 293.0 168.0Q288.0 168.0 288.0 173.0Q288.0 168.0 283.0 168.0Q288.0 168.0 288.0 163.0Z"/></g>
-    <image href="renard.jpg" x="80" y="0" width="200" height="200" clip-path="url(#med4)"/>
-  </svg>
-  <div class="aroli">Aroli</div>
-  <div class="boite">la boîte à histoires</div>
-</section>
-
 <!-- 4. bibliothèque -->
 <section class="page">
   <h2><small>Pour toi</small>La bibliothèque</h2>
@@ -151,20 +91,6 @@
     <li>Quand tu n'en veux plus, <b>retire-le</b>. Il retourne à la bibliothèque, et tu pourras le reprendre.</li>
   </ol>
   <p class="petit">Pour emprunter, la boîte a besoin du Wi&#8209;Fi. Après, un livre s'écoute partout, même sans réseau.</p>
-</section>
-
-<section class="page recto">
-  <svg viewBox="0 0 360 200" width="130mm" height="72.2mm" style="overflow:visible" aria-hidden="true">
-    <defs>
-      <radialGradient id="halo5"><stop offset=".6" stop-color="#f1d9a0" stop-opacity=".3"/><stop offset="1" stop-color="#f1d9a0" stop-opacity="0"/></radialGradient>
-      <clipPath id="med5"><circle cx="180" cy="100" r="94.4"/></clipPath>
-    </defs>
-    <circle cx="180" cy="100" r="145" fill="url(#halo5)"/>
-    <g fill="#f1d9a0"><path d="M43.2 31.0Q43.2 40.0 52.2 40.0Q43.2 40.0 43.2 49.0Q43.2 40.0 34.2 40.0Q43.2 40.0 43.2 31.0Z"/><path d="M64.8 142.0Q64.8 148.0 70.8 148.0Q64.8 148.0 64.8 154.0Q64.8 148.0 58.8 148.0Q64.8 148.0 64.8 142.0Z"/><path d="M14.4 96.0Q14.4 100.0 18.4 100.0Q14.4 100.0 14.4 104.0Q14.4 100.0 10.4 100.0Q14.4 100.0 14.4 96.0Z"/><path d="M306.0 17.0Q306.0 24.0 313.0 24.0Q306.0 24.0 306.0 31.0Q306.0 24.0 299.0 24.0Q306.0 24.0 306.0 17.0Z"/><path d="M338.4 94.0Q338.4 104.0 348.4 104.0Q338.4 104.0 338.4 114.0Q338.4 104.0 328.4 104.0Q338.4 104.0 338.4 94.0Z"/><path d="M288.0 163.0Q288.0 168.0 293.0 168.0Q288.0 168.0 288.0 173.0Q288.0 168.0 283.0 168.0Q288.0 168.0 288.0 163.0Z"/></g>
-    <image href="renard.jpg" x="80" y="0" width="200" height="200" clip-path="url(#med5)"/>
-  </svg>
-  <div class="aroli">Aroli</div>
-  <div class="boite">la boîte à histoires</div>
 </section>
 
 <!-- 5. parents : réglages -->
@@ -182,20 +108,6 @@
   </ul>
 </section>
 
-<section class="page recto">
-  <svg viewBox="0 0 360 200" width="130mm" height="72.2mm" style="overflow:visible" aria-hidden="true">
-    <defs>
-      <radialGradient id="halo6"><stop offset=".6" stop-color="#f1d9a0" stop-opacity=".3"/><stop offset="1" stop-color="#f1d9a0" stop-opacity="0"/></radialGradient>
-      <clipPath id="med6"><circle cx="180" cy="100" r="94.4"/></clipPath>
-    </defs>
-    <circle cx="180" cy="100" r="145" fill="url(#halo6)"/>
-    <g fill="#f1d9a0"><path d="M43.2 31.0Q43.2 40.0 52.2 40.0Q43.2 40.0 43.2 49.0Q43.2 40.0 34.2 40.0Q43.2 40.0 43.2 31.0Z"/><path d="M64.8 142.0Q64.8 148.0 70.8 148.0Q64.8 148.0 64.8 154.0Q64.8 148.0 58.8 148.0Q64.8 148.0 64.8 142.0Z"/><path d="M14.4 96.0Q14.4 100.0 18.4 100.0Q14.4 100.0 14.4 104.0Q14.4 100.0 10.4 100.0Q14.4 100.0 14.4 96.0Z"/><path d="M306.0 17.0Q306.0 24.0 313.0 24.0Q306.0 24.0 306.0 31.0Q306.0 24.0 299.0 24.0Q306.0 24.0 306.0 17.0Z"/><path d="M338.4 94.0Q338.4 104.0 348.4 104.0Q338.4 104.0 338.4 114.0Q338.4 104.0 328.4 104.0Q338.4 104.0 338.4 94.0Z"/><path d="M288.0 163.0Q288.0 168.0 293.0 168.0Q288.0 168.0 288.0 173.0Q288.0 168.0 283.0 168.0Q288.0 168.0 288.0 163.0Z"/></g>
-    <image href="renard.jpg" x="80" y="0" width="200" height="200" clip-path="url(#med6)"/>
-  </svg>
-  <div class="aroli">Aroli</div>
-  <div class="boite">la boîte à histoires</div>
-</section>
-
 <!-- 6. parents : Koofr -->
 <section class="page" style="font-size: 11.5pt">
   <h2><small>Pour les parents</small>Ajouter avec Koofr</h2>
@@ -208,20 +120,6 @@
     <li>L'enfant ouvre la bibliothèque et emprunte (Wi&#8209;Fi nécessaire).</li>
   </ol>
   <p class="petit">Un compte réservé à Aroli, car le mot de passe d'application ouvre tout le compte.</p>
-</section>
-
-<section class="page recto">
-  <svg viewBox="0 0 360 200" width="130mm" height="72.2mm" style="overflow:visible" aria-hidden="true">
-    <defs>
-      <radialGradient id="halo7"><stop offset=".6" stop-color="#f1d9a0" stop-opacity=".3"/><stop offset="1" stop-color="#f1d9a0" stop-opacity="0"/></radialGradient>
-      <clipPath id="med7"><circle cx="180" cy="100" r="94.4"/></clipPath>
-    </defs>
-    <circle cx="180" cy="100" r="145" fill="url(#halo7)"/>
-    <g fill="#f1d9a0"><path d="M43.2 31.0Q43.2 40.0 52.2 40.0Q43.2 40.0 43.2 49.0Q43.2 40.0 34.2 40.0Q43.2 40.0 43.2 31.0Z"/><path d="M64.8 142.0Q64.8 148.0 70.8 148.0Q64.8 148.0 64.8 154.0Q64.8 148.0 58.8 148.0Q64.8 148.0 64.8 142.0Z"/><path d="M14.4 96.0Q14.4 100.0 18.4 100.0Q14.4 100.0 14.4 104.0Q14.4 100.0 10.4 100.0Q14.4 100.0 14.4 96.0Z"/><path d="M306.0 17.0Q306.0 24.0 313.0 24.0Q306.0 24.0 306.0 31.0Q306.0 24.0 299.0 24.0Q306.0 24.0 306.0 17.0Z"/><path d="M338.4 94.0Q338.4 104.0 348.4 104.0Q338.4 104.0 338.4 114.0Q338.4 104.0 328.4 104.0Q338.4 104.0 338.4 94.0Z"/><path d="M288.0 163.0Q288.0 168.0 293.0 168.0Q288.0 168.0 288.0 173.0Q288.0 168.0 283.0 168.0Q288.0 168.0 288.0 163.0Z"/></g>
-    <image href="renard.jpg" x="80" y="0" width="200" height="200" clip-path="url(#med7)"/>
-  </svg>
-  <div class="aroli">Aroli</div>
-  <div class="boite">la boîte à histoires</div>
 </section>
 
 <!-- 7. parents : autres façons + dépannage -->
@@ -237,20 +135,6 @@
     <li><b>Sortir du mode kiosque</b> : menu parent, «&nbsp;Quitter l'application&nbsp;» ; pour le retirer pour de bon, «&nbsp;Retirer le mode kiosque&nbsp;».</li>
   </ul>
   <p class="petit">Ne mettre que des histoires qu'on a le droit de diffuser.</p>
-</section>
-
-<section class="page recto">
-  <svg viewBox="0 0 360 200" width="130mm" height="72.2mm" style="overflow:visible" aria-hidden="true">
-    <defs>
-      <radialGradient id="halo8"><stop offset=".6" stop-color="#f1d9a0" stop-opacity=".3"/><stop offset="1" stop-color="#f1d9a0" stop-opacity="0"/></radialGradient>
-      <clipPath id="med8"><circle cx="180" cy="100" r="94.4"/></clipPath>
-    </defs>
-    <circle cx="180" cy="100" r="145" fill="url(#halo8)"/>
-    <g fill="#f1d9a0"><path d="M43.2 31.0Q43.2 40.0 52.2 40.0Q43.2 40.0 43.2 49.0Q43.2 40.0 34.2 40.0Q43.2 40.0 43.2 31.0Z"/><path d="M64.8 142.0Q64.8 148.0 70.8 148.0Q64.8 148.0 64.8 154.0Q64.8 148.0 58.8 148.0Q64.8 148.0 64.8 142.0Z"/><path d="M14.4 96.0Q14.4 100.0 18.4 100.0Q14.4 100.0 14.4 104.0Q14.4 100.0 10.4 100.0Q14.4 100.0 14.4 96.0Z"/><path d="M306.0 17.0Q306.0 24.0 313.0 24.0Q306.0 24.0 306.0 31.0Q306.0 24.0 299.0 24.0Q306.0 24.0 306.0 17.0Z"/><path d="M338.4 94.0Q338.4 104.0 348.4 104.0Q338.4 104.0 338.4 114.0Q338.4 104.0 328.4 104.0Q338.4 104.0 338.4 94.0Z"/><path d="M288.0 163.0Q288.0 168.0 293.0 168.0Q288.0 168.0 288.0 173.0Q288.0 168.0 283.0 168.0Q288.0 168.0 288.0 163.0Z"/></g>
-    <image href="renard.jpg" x="80" y="0" width="200" height="200" clip-path="url(#med8)"/>
-  </svg>
-  <div class="aroli">Aroli</div>
-  <div class="boite">la boîte à histoires</div>
 </section>
 
 <!-- 8. quatrième de couverture -->
