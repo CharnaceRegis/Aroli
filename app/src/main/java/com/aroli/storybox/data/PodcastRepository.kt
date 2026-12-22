@@ -332,6 +332,9 @@ class PodcastRepository(
     override suspend fun trackDurations(folder: StoryItem): Map<String, Long> =
         if (openSource == null && !folder.isPodcast) navigation?.trackDurations(folder).orEmpty() else emptyMap()
 
+    override suspend fun adventure(folder: StoryItem): LoadedAdventure? =
+        if (openSource == null && !folder.isPodcast) navigation?.adventure(folder) else null
+
     // Les épisodes tiennent leur durée du flux : seuls les chapitres d'un livre se lisent sur place.
     override suspend fun duration(item: StoryItem): Long? = if (openSource == null) navigation?.duration(item) else null
 }

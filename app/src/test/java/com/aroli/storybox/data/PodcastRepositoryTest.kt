@@ -5,6 +5,7 @@ import java.io.IOException
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -65,6 +66,23 @@ class PodcastRepositoryTest {
         saveFeedIfValid(feed, File(temp.root, "odyssees.xml"))
 
         assertEquals(listOf(story), repository(borrowed = emptyList()).list())
+    }
+
+    @Test
+    fun `une aventure du dossier s'ouvre aussi quand les podcasts sont activés`() = runBlocking {
+        saveFeedIfValid(feed, File(temp.root, "odyssees.xml"))
+        val adventure = LoadedAdventure(null, emptyMap(), null)
+        val folders = object : FolderNavigableRepository {
+            override suspend fun navigateInto(folder: StoryItem) = Unit
+            override suspend fun navigateBack() = Unit
+            override fun canNavigateBack() = false
+            override suspend fun adventure(folder: StoryItem) = adventure
+        }
+        val repository = PodcastRepository(stories, folders, temp.root) { listOf(odyssees) }
+        val podcast = repository.list().last()
+
+        assertSame(adventure, repository.adventure(StoryItem("content://a", "Aventure", "", isFolder = true)))
+        assertNull(repository.adventure(podcast))
     }
 
     @Test

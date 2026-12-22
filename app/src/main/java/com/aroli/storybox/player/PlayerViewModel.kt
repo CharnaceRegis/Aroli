@@ -21,6 +21,10 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import com.aroli.storybox.data.isPodcastId
+import com.aroli.storybox.data.AdventureOption
+import com.aroli.storybox.data.AdventureProgress
+import com.aroli.storybox.data.LoadedAdventure
+import com.aroli.storybox.data.NextStep
 import com.aroli.storybox.data.AppSettings
 import com.aroli.storybox.data.StoryItem
 import com.aroli.storybox.data.ContentFilter
@@ -68,7 +72,21 @@ data class PlayerUiState(
     val rootKinds: Set<ContentFilter> = emptySet(),  // Livres et/ou podcasts détectés à l'accueil
     val downloadingId: String? = null,  // Épisode en cours de téléchargement, un seul à la fois
     val downloadPercent: Int = 0,
+    val adventure: AdventureState? = null,  // Aventure ouverte : elle a son propre écran
 )
+
+/** L'aventure à l'écran : ce qu'elle contient et où l'enfant en est. */
+data class AdventureState(
+    val bookId: String,
+    val title: String,
+    val book: LoadedAdventure,
+    val progress: AdventureProgress?,  // null : fichiers illisibles
+    val error: String? = null,
+) {
+    /** Ce que l'écran propose une fois le chapitre fini ; null tant qu'il reste à écouter. */
+    val step: NextStep? get() = progress?.takeIf { it.done }?.let { book.adventure?.next(it.chapter) }
+    val audioUri: String? get() = progress?.let { book.chapters[it.chapter] }
+}
 
 /** Wraps a single ExoPlayer instance: play/pause and folder navigation over the active repository's list. */
 @OptIn(UnstableApi::class)
@@ -187,6 +205,12 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             }
 
             override fun onEvents(p: Player, events: Player.Events) {
+                // Fin d'un chapitre d'aventure, y compris arrêtée net par pauseAtEndOfMediaItems.
+                if (player.playbackState == Player.STATE_ENDED ||
+                    (player.pauseAtEndOfMediaItems && !player.playWhenReady && player.duration != C.TIME_UNSET && player.currentPosition >= player.duration)
+                ) {
+                    endChapter()
+                }
                 val waiting = player.playbackState == Player.STATE_BUFFERING && player.playWhenReady
                 _uiState.update { it.copy(isBuffering = waiting) }
             }
@@ -225,6 +249,12 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
 
             // Network errors surface here, not in preparePlayback's try/catch.
             override fun onPlayerError(error: PlaybackException) {
+                val adventure = _uiState.value.adventure
+                if (adventure != null && player.currentMediaItem?.mediaId == adventure.audioUri) {
+                    player.clearMediaItems()  // le prochain toucher réessaie
+                    _uiState.update { it.copy(adventure = adventure.copy(error = "Impossible de lire cette histoire")) }
+                    return
+                }
                 if (preparedIndex == null) return
                 preparedIndex = null  // so that the next tap retries
                 val offline = error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ||
@@ -270,7 +300,14 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         val duration = player.duration
         // Quittée juste avant la fin : elle compte comme lue, sinon son temps disparaîtrait.
         if (nearEnd(position, duration)) markRead(id)
-        settings.setPosition(id, if (ended) 0L else positionToKeep(position, duration))
+        val progress = _uiState.value.adventure?.progress
+        val kept = when {
+            ended || progress?.done == true -> 0L
+            // Le choix vient après la fin : repartir de zéro ferait réécouter tout le chapitre.
+            progress != null -> position
+            else -> positionToKeep(position, duration)
+        }
+        settings.setPosition(id, kept)
     }
 
     /** Compte le temps où le son joue, écran allumé ou non, et l'enregistre toutes les 5 s et à l'arrêt. */
@@ -335,6 +372,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     /** Loads [repository]'s story list and starts playback at [startIndex] (e.g. a restored per-profile bookmark). */
     fun load(repository: StoryRepository, startIndex: Int = 0) {
         searchedFolder = null
+        if (!player.isPlaying) closeAdventure()  // le parent a pu changer de dossier
         // Podcasts coupés par le parent : plus aucune requête.
         if (repository !is PodcastRepository) downloadJob?.cancel()
         this.repository = repository
@@ -350,7 +388,9 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             loadDurations()
             // Fermer le menu parent recharge la liste : l'histoire en cours ne doit pas s'arrêter pour autant.
             // ponytail: elle joue jusqu'au bout même si le parent vient de la retirer.
-            if (player.isPlaying) {
+            if (_uiState.value.adventure != null) {
+                preparedIndex = null  // le lecteur tient un chapitre de l'aventure
+            } else if (player.isPlaying) {
                 preparedIndex = index.takeIf { stories.getOrNull(it)?.id == player.currentMediaItem?.mediaId }
             } else if (stories.isNotEmpty()) {
                 preparePlayback(index)
@@ -431,6 +471,9 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         // Un double appui empilerait deux fois le même parent : il faudrait deux retours.
         if (!folder.isFolder || folderNavigableRepository == null || openingJob?.isActive == true) return
         openingJob = viewModelScope.launch {
+            // Une aventure s'ouvre par-dessus la liste, qui reste telle quelle, recherche comprise.
+            val book = folderNavigableRepository?.adventure(folder)
+            if (book != null) return@launch openAdventure(folder, book)
             // La carte touchée reste sélectionnée au retour.
             // Depuis un résultat de recherche, le retour mène au dossier entier.
             val list = searchedFolder ?: _uiState.value.stories
@@ -441,6 +484,98 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             folderNavigableRepository!!.navigateInto(folder)
             reloadStories(startId = settings.bookmark(folder.id))
         }
+    }
+
+    private suspend fun openAdventure(folder: StoryItem, book: LoadedAdventure) {
+        val saved = settings.adventurePath(folder.id)
+        rememberPosition()  // de l'histoire qu'on quitte
+        player.stop()
+        player.clearMediaItems()
+        playingBook = null
+        preparedIndex = null
+        val state = AdventureState(folder.id, book.adventure?.title ?: folder.title, book, book.adventure?.restore(saved))
+        _uiState.update { it.copy(adventure = state, loadedId = null, unavailableMessage = null) }
+        startChapter(play = false)
+    }
+
+    /** Met le chapitre courant dans le lecteur ; [play] ne vaut que si les horaires et le temps le permettent. */
+    private fun startChapter(play: Boolean) {
+        val state = _uiState.value.adventure ?: return
+        val progress = state.progress ?: return
+        if (progress.done) return
+        val uri = state.audioUri
+        if (uri == null) {
+            _uiState.update { it.copy(adventure = state.copy(error = "Il manque un chapitre à cette histoire")) }
+            return
+        }
+        _uiState.update { it.copy(adventure = state.copy(error = null)) }  // « Réessayer » rend l'écran d'écoute
+        player.setMediaItem(MediaItem.Builder().setUri(uri).setMediaId(uri).build(), positions.value[uri] ?: 0L)
+        player.playWhenReady = play && blocked.value == false
+        player.prepare()
+    }
+
+    private fun endChapter() {
+        val state = _uiState.value.adventure ?: return
+        val adventure = state.book.adventure ?: return
+        val progress = state.progress ?: return
+        val uri = state.audioUri ?: return
+        if (progress.done || player.currentMediaItem?.mediaId != uri) return
+        viewModelScope.launch { settings.setPosition(uri, 0L) }
+        val done = progress.copy(done = true)
+        when (val step = adventure.next(progress.chapter)) {
+            is NextStep.Chapter -> follow(step.id)
+            is NextStep.Ask -> moveTo(state, done, done.encode())
+            is NextStep.End -> {
+                moveTo(state, done, null)  // rouvrir l'aventure la reprend au début
+                viewModelScope.launch { settings.markRead(state.bookId) }
+            }
+        }
+    }
+
+    private fun moveTo(state: AdventureState, progress: AdventureProgress, saved: String?) {
+        _uiState.update { it.copy(adventure = state.copy(progress = progress, error = null)) }
+        viewModelScope.launch { settings.setAdventurePath(state.bookId, saved) }
+    }
+
+    private fun follow(chapter: String) {
+        val state = _uiState.value.adventure ?: return
+        val next = state.progress?.goTo(chapter) ?: return
+        moveTo(state, next, next.encode())
+        startChapter(play = true)
+    }
+
+    /** Ignoré si l'écran n'attend plus ce choix : un double appui ne saute pas de chapitre. */
+    fun choose(option: AdventureOption) {
+        val step = _uiState.value.adventure?.step as? NextStep.Ask ?: return
+        if (option in step.choice.options) follow(option.destination)
+    }
+
+    fun restartAdventure() {
+        val state = _uiState.value.adventure ?: return
+        val start = state.book.adventure?.start ?: return
+        if (state.step !is NextStep.End) return
+        moveTo(state, AdventureProgress(listOf(start)), null)
+        startChapter(play = true)
+    }
+
+    fun toggleAdventure() {
+        val state = _uiState.value.adventure ?: return
+        if (state.progress?.done != false) return
+        when {
+            player.isPlaying -> player.pause()
+            blocked.value != false -> return
+            player.currentMediaItem?.mediaId == state.audioUri && player.playbackState != Player.STATE_IDLE -> player.play()
+            else -> startChapter(play = true)
+        }
+    }
+
+    fun closeAdventure() {
+        if (_uiState.value.adventure == null) return
+        // La position se lit avant le premier point de suspension.
+        viewModelScope.launch { rememberPosition() }
+        player.stop()
+        player.clearMediaItems()
+        _uiState.update { it.copy(adventure = null) }
     }
 
     /** Exit current folder and go back to parent. */
@@ -562,6 +697,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
 
     /** Livre retiré de la boîte : le son s'arrête et le lecteur oublie ses fichiers. */
     fun forgetBook(folderId: String) {
+        val open = _uiState.value.adventure?.bookId
+        if (open != null && DocumentsContract.getDocumentId(Uri.parse(open)) == folderId) closeAdventure()
         val book = playingBook ?: return
         if (DocumentsContract.getDocumentId(Uri.parse(book)) != folderId) return
         // La position se lit avant le premier point de suspension : le temps du chapitre reste.
