@@ -79,11 +79,11 @@ Un livre à choix/
 - Chaque chapitre figure une seule fois, dans `liens` (la suite s'enchaîne seule), `choix` (1 à 4 options) ou `fins`.
 - Un chapitre porte le nom de son fichier, sans `.mp3` : lettres sans accent, chiffres, `-` et `_`. Dans `chapters/`, seul le `mp3` est lu.
 - Le fichier pèse 64 Ko au plus. S'il est incohérent (chapitre inconnu, liens qui tournent en rond), l'histoire ne se lance pas.
-- Ces dossiers se copient à la main dans le téléphone : la bibliothèque en ligne ne sait pas encore les télécharger.
+- Ces dossiers se copient dans le téléphone, ou se déposent tels quels sur la bibliothèque en ligne, qui les emprunte comme un livre.
 
 ## La bibliothèque en ligne
 
-Pour alimenter la boîte sans la brancher à un ordinateur : un dossier `aroli` sur un compte [Koofr](https://koofr.eu), lu en WebDAV. Chaque livre y est un sous-dossier (audio et jaquette). Le parent saisit l'e-mail du compte et un **mot de passe d'application** dans le menu parent ; ce mot de passe reste dans l'espace privé de l'appli, jamais dans le code. Prévoir un compte réservé à Aroli : le mot de passe d'application ouvre tout le compte.
+Pour alimenter la boîte sans la brancher à un ordinateur : un dossier `aroli` sur un compte [Koofr](https://koofr.eu), lu en WebDAV. Chaque livre y est un sous-dossier (audio et jaquette) ; une histoire à choix garde sa forme, avec `choices.json` et `chapters/`. Le parent saisit l'e-mail du compte et un **mot de passe d'application** dans le menu parent ; ce mot de passe reste dans l'espace privé de l'appli, jamais dans le code. Prévoir un compte réservé à Aroli : le mot de passe d'application ouvre tout le compte.
 
 Emprunter un livre le télécharge dans le dossier des histoires (Wi-Fi nécessaire), puis il s'écoute sans réseau. Le retirer l'efface du téléphone ; l'original reste en ligne et la position d'écoute est gardée. Ne mettre en ligne que des histoires qu'on a le droit de diffuser.
 

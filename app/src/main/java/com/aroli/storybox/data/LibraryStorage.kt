@@ -54,8 +54,8 @@ class FolderBookStorage(private val context: Context, private val treeUri: Uri) 
         DocumentsContract.createDocument(resolver, uriFor(parentId), mimeType, name)
             ?: throw IOException("création refusée")
 
-    override fun createFolder(name: String): String = DocumentsContract.getDocumentId(
-        createDocument(DocumentsContract.getTreeDocumentId(treeUri), Document.MIME_TYPE_DIR, name),
+    override fun createFolder(name: String, parentId: String?): String = DocumentsContract.getDocumentId(
+        createDocument(parentId ?: DocumentsContract.getTreeDocumentId(treeUri), Document.MIME_TYPE_DIR, name),
     )
 
     // Type neutre : Android garde alors le nom tel quel, sans ajouter d'extension.

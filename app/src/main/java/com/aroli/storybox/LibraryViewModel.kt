@@ -15,7 +15,10 @@ import com.aroli.storybox.data.NotEnoughSpaceException
 import com.aroli.storybox.data.PodcastSource
 import com.aroli.storybox.data.STARTER_PODCASTS
 import com.aroli.storybox.data.CatalogueResponse
+import com.aroli.storybox.data.ADVENTURE_CHAPTERS
+import com.aroli.storybox.data.adventureFiles
 import com.aroli.storybox.data.bookFiles
+import com.aroli.storybox.data.isAdventureListing
 import com.aroli.storybox.data.bookUrl
 import com.aroli.storybox.data.borrowBook
 import com.aroli.storybox.data.borrowedOnly
@@ -178,20 +181,46 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
             return
         }
         var failure: String? = null
+        // Une aventure demande une requête de plus : ses chapitres sont dans un sous-dossier.
+        suspend fun chaptersOf(name: String, listing: LibraryListing): LibraryListing? {
+            if (listing !is LibraryListing.Success || !isAdventureListing(listing.entries)) return null
+            if (listing.entries.none { it.isDirectory && it.name == ADVENTURE_CHAPTERS }) return null
+            return listLibrary(account, bookUrl(name, folder = ADVENTURE_CHAPTERS))
+        }
         val books = root.entries.filter { it.isDirectory }.map { it.name }.sortedWith(naturalOrder)
-            // Quatre requêtes à la fois : une par livre, sans assommer Koofr.
+            // Quatre livres à la fois, sans assommer Koofr.
             .chunked(4)
             .flatMap { names ->
-                coroutineScope { names.map { async { it to listLibrary(account, bookUrl(it)) } }.awaitAll() }
+                coroutineScope {
+                    names.map { name ->
+                        async {
+                            val listing = listLibrary(account, bookUrl(name))
+                            Triple(name, listing, chaptersOf(name, listing))
+                        }
+                    }.awaitAll()
+                }
             }
-            .mapNotNull { (name, listing) ->
+            .mapNotNull { (name, listing, chapters) ->
                 if (listing !is LibraryListing.Success) {
                     failure = shelfMessage(listing)
                     return@mapNotNull null
                 }
-                val files = bookFiles(listing.entries)
-                if (files.isEmpty()) return@mapNotNull null
-                LibraryBook(name, files, coverName(files.map { it.name })?.let { bookUrl(name, it) })
+                val adventure = isAdventureListing(listing.entries)
+                val files = if (adventure) {
+                    if (chapters != null && chapters !is LibraryListing.Success) failure = shelfMessage(chapters)
+                    adventureFiles(listing.entries, (chapters as? LibraryListing.Success)?.entries.orEmpty())
+                } else {
+                    bookFiles(listing.entries)
+                }
+                if (files.isEmpty()) {
+                    // Une aventure écartée ne disparaît pas sans raison : le parent sait où regarder.
+                    if (adventure && (chapters == null || chapters is LibraryListing.Success)) {
+                        failure = "« $name » : histoire à choix incomplète (choices.json ou chapters/)"
+                    }
+                    return@mapNotNull null
+                }
+                val cover = coverName(files.filter { it.folder == null }.map { it.name })
+                LibraryBook(name, files, cover?.let { bookUrl(name, it) })
             }
         showBooks(books, failure)
     }
@@ -276,7 +305,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
             var failure: String? = null
             try {
                 withContext(Dispatchers.IO) {
-                    borrowBook(box, book.name, book.files, box.freeBytes(), { openLibraryFile(bookUrl(book.name, it), account) }) { percent ->
+                    borrowBook(box, book.name, book.files, box.freeBytes(), { openLibraryFile(bookUrl(book.name, it.name, it.folder), account) }) { percent ->
                         ensureActive()  // annulation : le dossier à moitié écrit est effacé
                         _state.update { it.copy(percent = percent) }
                     }
