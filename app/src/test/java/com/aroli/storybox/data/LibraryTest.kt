@@ -234,7 +234,8 @@ class LibraryTest {
         val log = mutableListOf<String>()
         val written = mutableMapOf<String, ByteArrayOutputStream>()
         override fun folders() = emptyList<BoxFolder>()
-        override fun createFolder(name: String) = name.also { log += "dossier $it" }
+        override fun createFolder(name: String, parentId: String?) =
+            (if (parentId == null) name else "$parentId/$name").also { log += "dossier $it" }
         override fun create(folderId: String, name: String): OutputStream {
             log += "fichier $folderId/$name"
             return ByteArrayOutputStream().also { written[name] = it }
@@ -252,7 +253,7 @@ class LibraryTest {
         files: List<LibraryEntry>,
         received: Map<String, String>,
         onProgress: (Int) -> Unit = {},
-    ) = borrowBook(storage, "L'île", files, plenty, { received.getValue(it).byteInputStream() }, onProgress)
+    ) = borrowBook(storage, "L'île", files, plenty, { received.getValue(it.name).byteInputStream() }, onProgress)
 
     @Test
     fun `écrit la marque en premier et renomme quand tout est là`() {
@@ -312,6 +313,107 @@ class LibraryTest {
         assertEquals(emptyList<String>(), storage.log)
     }
 
+    private val choices = entry(ADVENTURE_CHOICES, 100)
+
+    @Test
+    fun `retient d'une aventure le JSON, les images et les chapitres`() {
+        val root = listOf(choices, entry("cover.webp"), entry("intro.mp3"), LibraryEntry(ADVENTURE_CHAPTERS, true, null))
+
+        val files = adventureFiles(root, listOf(entry("c1.mp3"), entry("fin_2.mp3")))
+
+        assertEquals(listOf(ADVENTURE_CHOICES, "cover.webp", "c1.mp3", "fin_2.mp3"), files.map { it.name })
+        assertEquals(listOf(null, null, ADVENTURE_CHAPTERS, ADVENTURE_CHAPTERS), files.map { it.folder })
+        assertTrue(isAdventureListing(root))
+        assertFalse(isAdventureListing(listOf(LibraryEntry(ADVENTURE_CHOICES, true, null), entry("a.mp3"))))
+    }
+
+    @Test
+    fun `une aventure sans JSON ou sans chapitre n'est pas listée`() {
+        assertEquals(emptyList<LibraryEntry>(), adventureFiles(listOf(choices), emptyList()))
+        assertEquals(emptyList<LibraryEntry>(), adventureFiles(listOf(entry("cover.jpg")), listOf(entry("c1.mp3"))))
+        assertEquals(
+            emptyList<LibraryEntry>(),
+            adventureFiles(listOf(LibraryEntry(ADVENTURE_CHOICES, true, null)), listOf(entry("c1.mp3"))),
+        )
+    }
+
+    @Test
+    fun `ignore les chapitres que la boîte ne lirait pas`() {
+        val refused = listOf(
+            "a b.mp3", "../x.mp3", "c1.MP3", "c1.ogg", "x.mp3.mp3", "c1.mp3.", "é.mp3", "${"a".repeat(65)}.mp3", ".mp3",
+        ).map { entry(it) } + LibraryEntry("c2.mp3", true, null)
+
+        assertEquals(listOf(ADVENTURE_CHOICES, "c1.mp3"), adventureFiles(listOf(choices), refused + entry("c1.mp3")).map { it.name })
+        assertEquals(emptyList<LibraryEntry>(), adventureFiles(listOf(choices), refused))
+        assertEquals(2, adventureFiles(listOf(choices), listOf(entry("${"a".repeat(64)}.mp3"))).size)
+    }
+
+    @Test
+    fun `refuse un JSON annoncé au-delà de 64 Ko`() {
+        val chapter = listOf(entry("c1.mp3"))
+
+        assertEquals(2, adventureFiles(listOf(entry(ADVENTURE_CHOICES, MAX_ADVENTURE_BYTES.toLong())), chapter).size)
+        assertEquals(
+            emptyList<LibraryEntry>(),
+            adventureFiles(listOf(entry(ADVENTURE_CHOICES, MAX_ADVENTURE_BYTES + 1L)), chapter),
+        )
+    }
+
+    @Test
+    fun `l'adresse d'un fichier passe par son sous-dossier`() {
+        assertEquals(LIBRARY_URL.toString() + "Le%20phare/chapters/c1.mp3", bookUrl("Le phare", "c1.mp3", ADVENTURE_CHAPTERS).toString())
+        assertEquals(LIBRARY_URL.toString() + "Le%20phare/chapters/", bookUrl("Le phare", folder = ADVENTURE_CHAPTERS).toString())
+        assertEquals(LIBRARY_URL.toString() + "Le%20phare/c.jpg", bookUrl("Le phare", "c.jpg").toString())
+        // Un nom piégé reste un seul segment, sous le livre.
+        assertEquals(LIBRARY_URL.toString() + "L/chapters/..%2Fx", bookUrl("L", "../x", ADVENTURE_CHAPTERS).toString())
+        assertEquals(LIBRARY_URL.toString() + "L/a%5Cb", bookUrl("L", "a\\b").toString())
+    }
+
+    @Test
+    fun `emprunte une aventure avec ses chapitres dans leur dossier`() {
+        val storage = FakeStorage()
+        val files = adventureFiles(listOf(entry(ADVENTURE_CHOICES, 2)), listOf(entry("c1.mp3"), entry("c2.mp3")))
+
+        borrow(storage, files, mapOf(ADVENTURE_CHOICES to "{}", "c1.mp3" to "abc", "c2.mp3" to "def"))
+
+        assertEquals(
+            listOf(
+                "dossier .L'île.part",
+                "fichier .L'île.part/.aroli",
+                "fichier .L'île.part/choices.json",
+                "dossier .L'île.part/chapters",
+                "fichier .L'île.part/chapters/c1.mp3",
+                "fichier .L'île.part/chapters/c2.mp3",
+                "renommer .L'île.part en L'île",
+            ),
+            storage.log,
+        )
+        assertEquals("def", storage.written.getValue("c2.mp3").toString())
+    }
+
+    @Test
+    fun `un chapitre incomplet efface toute l'aventure`() {
+        val storage = FakeStorage()
+        val files = adventureFiles(listOf(entry(ADVENTURE_CHOICES, 2)), listOf(entry("c1.mp3")))
+
+        assertThrows(IOException::class.java) { borrow(storage, files, mapOf(ADVENTURE_CHOICES to "{}", "c1.mp3" to "ab")) }
+
+        assertFalse(storage.log.any { it.startsWith("renommer") })
+        assertEquals("effacer .L'île.part", storage.log.last())
+    }
+
+    @Test
+    fun `refuse un sous-dossier autre que celui des chapitres`() {
+        val storage = FakeStorage()
+
+        assertThrows(IOException::class.java) {
+            borrow(storage, listOf(entry("c1.mp3").copy(folder = "..")), mapOf("c1.mp3" to "abc"))
+        }
+
+        assertFalse(storage.log.any { it.contains("c1.mp3") })
+        assertEquals("effacer .L'île.part", storage.log.last())
+    }
+
     @Test
     fun `calcule l'état d'un livre d'après les dossiers de la boîte`() {
         val folders = listOf(
@@ -353,7 +455,7 @@ class LibraryTest {
     private class FakeBox(var root: List<BoxFolder>) : BookStorage {
         val deleted = mutableListOf<String>()
         override fun folders() = root
-        override fun createFolder(name: String) = error("inutile ici")
+        override fun createFolder(name: String, parentId: String?) = error("inutile ici")
         override fun create(folderId: String, name: String) = error("inutile ici")
         override fun rename(folderId: String, name: String) = error("inutile ici")
         override fun delete(folderId: String) {

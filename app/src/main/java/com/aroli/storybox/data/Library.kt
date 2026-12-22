@@ -31,7 +31,8 @@ private const val PROPFIND_BODY =
 /** Pas une data class : son toString() montrerait le mot de passe. */
 class LibraryCredentials(val email: String, val password: String)
 
-data class LibraryEntry(val name: String, val isDirectory: Boolean, val size: Long?)
+/** [folder] : sous-dossier du livre où va le fichier, null pour sa racine. Jamais lu sur le réseau. */
+data class LibraryEntry(val name: String, val isDirectory: Boolean, val size: Long?, val folder: String? = null)
 
 sealed interface LibraryListing {
     data class Success(val entries: List<LibraryEntry>) : LibraryListing
@@ -221,6 +222,26 @@ fun bookFiles(entries: List<LibraryEntry>): List<LibraryEntry> {
     return files.filter { extensionOf(it.name) in SUPPORTED_AUDIO_EXTENSIONS + SUPPORTED_IMAGE_EXTENSIONS }
 }
 
+/** Le livre est une aventure : même règle que sur la boîte. */
+fun isAdventureListing(entries: List<LibraryEntry>): Boolean =
+    entries.any { !it.isDirectory && it.name == ADVENTURE_CHOICES }
+
+/**
+ * Les fichiers d'une aventure : `choices.json`, les images et les chapitres lisibles sur la boîte,
+ * ou rien s'il manque `choices.json` ou tout chapitre. Le JSON n'est pas lu ici.
+ */
+fun adventureFiles(root: List<LibraryEntry>, chapters: List<LibraryEntry>): List<LibraryEntry> {
+    val choices = root.firstOrNull { !it.isDirectory && it.name == ADVENTURE_CHOICES } ?: return emptyList()
+    if ((choices.size ?: 0) > MAX_ADVENTURE_BYTES) return emptyList()
+    // Mêmes noms que la lecture locale : « <id>.mp3 », en minuscules.
+    val audio = chapters
+        .filter { !it.isDirectory && it.name.endsWith(".mp3") && CHAPTER_ID.matches(it.name.removeSuffix(".mp3")) }
+        .map { it.copy(folder = ADVENTURE_CHAPTERS) }
+    if (audio.isEmpty()) return emptyList()
+    val images = root.filter { !it.isDirectory && extensionOf(it.name) in SUPPORTED_IMAGE_EXTENSIONS }
+    return listOf(choices) + images + audio
+}
+
 /** Le nom que portera le dossier du livre : déjà tel qu'Android l'accepte. */
 fun localName(book: String): String {
     var name = book.map { if (it in FORBIDDEN) '_' else it }.joinToString("")
@@ -236,7 +257,8 @@ data class BoxFolder(val id: String, val name: String, val marked: Boolean)
 /** Les écritures dans le dossier choisi. Les identifiants sont ceux des dossiers. */
 interface BookStorage {
     fun folders(): List<BoxFolder>
-    fun createFolder(name: String): String
+    /** Crée [name] dans [parentId], ou à la racine du dossier choisi quand il est null. */
+    fun createFolder(name: String, parentId: String? = null): String
     fun create(folderId: String, name: String): OutputStream
     fun rename(folderId: String, name: String)
     fun delete(folderId: String)
@@ -320,7 +342,7 @@ internal fun borrowBook(
     book: String,
     files: List<LibraryEntry>,
     freeBytes: Long,
-    open: (String) -> InputStream,
+    open: (LibraryEntry) -> InputStream,
     onProgress: (Int) -> Unit,
 ) {
     val total = checkedSize(files, freeBytes)
@@ -329,9 +351,16 @@ internal fun borrowBook(
     try {
         storage.create(part, MARKER).close()  // en premier : la purge reconnaît ses restes
         var received = 0L
+        var chapters: String? = null
         for (file in files) {
-            open(file.name).use { input ->
-                storage.create(part, file.name).use { output ->
+            // Le sous-dossier est créé après la marque, et seulement le nôtre.
+            val folder = when (file.folder) {
+                null -> part
+                ADVENTURE_CHAPTERS -> chapters ?: storage.createFolder(ADVENTURE_CHAPTERS, part).also { chapters = it }
+                else -> throw IOException("dossier refusé")
+            }
+            open(file).use { input ->
+                storage.create(folder, file.name).use { output ->
                     copyExactly(input, output, checkNotNull(file.size)) { bytes ->
                         received += bytes
                         onProgress((received * 100 / total).toInt())
@@ -346,9 +375,9 @@ internal fun borrowBook(
     }
 }
 
-/** L'adresse d'un livre (avec « / » final) ou de l'un de ses fichiers. */
-internal fun bookUrl(book: String, file: String = ""): HttpUrl =
-    LIBRARY_URL.newBuilder().addPathSegment(book).addPathSegment(file).build()
+/** L'adresse d'un livre ou d'un de ses dossiers (avec « / » final), ou de l'un de ses fichiers. */
+internal fun bookUrl(book: String, file: String = "", folder: String? = null): HttpUrl =
+    LIBRARY_URL.newBuilder().addPathSegment(book).apply { folder?.let(::addPathSegment) }.addPathSegment(file).build()
 
 // Pas de délai total : un livre prend plusieurs minutes. Le délai de lecture reste.
 private val downloadClient by lazy { libraryClient.newBuilder().callTimeout(0, TimeUnit.SECONDS).build() }

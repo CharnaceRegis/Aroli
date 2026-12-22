@@ -15,7 +15,7 @@ private const val MAX_TEXT = 200
 private const val MAX_OPTIONS = 4
 
 // Un identifiant ne sert qu'à retrouver un fichier par son nom exact et à écrire le parcours.
-private val CHAPTER_ID = Regex("[A-Za-z0-9_-]{1,64}")
+internal val CHAPTER_ID = Regex("[A-Za-z0-9_-]{1,64}")
 
 data class AdventureOption(val label: String, val destination: String)
 
