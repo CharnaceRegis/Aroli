@@ -205,13 +205,20 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                     failure = shelfMessage(listing)
                     return@mapNotNull null
                 }
-                val files = if (isAdventureListing(listing.entries)) {
+                val adventure = isAdventureListing(listing.entries)
+                val files = if (adventure) {
                     if (chapters != null && chapters !is LibraryListing.Success) failure = shelfMessage(chapters)
                     adventureFiles(listing.entries, (chapters as? LibraryListing.Success)?.entries.orEmpty())
                 } else {
                     bookFiles(listing.entries)
                 }
-                if (files.isEmpty()) return@mapNotNull null
+                if (files.isEmpty()) {
+                    // Une aventure écartée ne disparaît pas sans raison : le parent sait où regarder.
+                    if (adventure && (chapters == null || chapters is LibraryListing.Success)) {
+                        failure = "« $name » : histoire à choix incomplète (choices.json ou chapters/)"
+                    }
+                    return@mapNotNull null
+                }
                 val cover = coverName(files.filter { it.folder == null }.map { it.name })
                 LibraryBook(name, files, cover?.let { bookUrl(name, it) })
             }
