@@ -9,7 +9,7 @@ import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
 
 internal val SUPPORTED_AUDIO_EXTENSIONS = setOf("mp3", "ogg", "m4a", "m4b", "wav")
-internal val SUPPORTED_IMAGE_EXTENSIONS = setOf("jpg", "jpeg", "png")
+internal val SUPPORTED_IMAGE_EXTENSIONS = setOf("jpg", "jpeg", "png", "webp")
 
 /** La couverture parmi des noms de fichiers : celle nommée « cover » ou « folder », sinon la première. */
 internal fun coverName(names: List<String>): String? {
@@ -24,6 +24,14 @@ private data class DocEntry(val documentId: String, val name: String, val isDire
 
 // Gardées tant que l'appli tourne : rouvrir un livre affiche ses durées tout de suite.
 private val durations = ConcurrentHashMap<String, Long>()
+
+/** Un dossier d'aventure ouvert. [adventure] est null si son `choices.json` est illisible ou incohérent. */
+class LoadedAdventure(
+    val adventure: Adventure?,
+    /** Identifiant de chapitre vers adresse de son fichier audio. */
+    val chapters: Map<String, String>,
+    val coverUri: String?,
+)
 
 /**
  * Lists audio files from a single SAF folder tree picked once by the parent.
@@ -95,6 +103,42 @@ class LocalFolderRepository(
         result
     }
 
+    private fun isAdventure(entries: List<DocEntry>): Boolean =
+        entries.any { !it.isDirectory && it.name == ADVENTURE_CHOICES }
+
+    /** Null pour un dossier ordinaire. On n'y navigue pas : ses chapitres ne sont ni listés ni cherchés. */
+    override suspend fun adventure(folder: StoryItem): LoadedAdventure? = withContext(Dispatchers.IO) {
+        try {
+            val entries = children(DocumentsContract.getDocumentId(Uri.parse(folder.id)))
+            if (!isAdventure(entries)) return@withContext null
+            fun uriFor(entry: DocEntry) = DocumentsContract.buildDocumentUriUsingTree(currentFolderUri, entry.documentId)
+            val choices = readBounded(uriFor(entries.first { !it.isDirectory && it.name == ADVENTURE_CHOICES }))
+            val audio = entries.firstOrNull { it.isDirectory && it.name == ADVENTURE_CHAPTERS }
+                ?.let { children(it.documentId) }.orEmpty()
+                .filter { !it.isDirectory && it.name.endsWith(".mp3") }
+                .associate { it.name.removeSuffix(".mp3") to uriFor(it).toString() }
+            LoadedAdventure(
+                adventure = choices?.let(::parseAdventure),
+                chapters = audio,
+                coverUri = coverOf(entries)?.let { uriFor(it).toString() },
+            )
+        } catch (e: Exception) {
+            null  // dossier illisible : l'ouverture ordinaire le signalera
+        }
+    }
+
+    /** Null au-delà de la limite : la taille annoncée par le fournisseur ne fait pas foi. */
+    private fun readBounded(uri: Uri): String? = context.contentResolver.openInputStream(uri)?.use { input ->
+        val buffer = ByteArray(MAX_ADVENTURE_BYTES + 1)
+        var length = 0
+        while (length < buffer.size) {
+            val read = input.read(buffer, length, buffer.size - length)
+            if (read < 0) break
+            length += read
+        }
+        if (length > MAX_ADVENTURE_BYTES) null else String(buffer, 0, length, Charsets.UTF_8).removePrefix("\uFEFF")
+    }
+
     // Single batched query for all children's name/mime-type/id - each DocumentFile property
     // access (isFile/name/isDirectory) is otherwise a separate IPC round-trip to the SAF
     // provider, which was the real bottleneck (100s of calls for a 23-file folder).
@@ -156,6 +200,15 @@ class LocalFolderRepository(
     override suspend fun duration(item: StoryItem): Long? = withContext(Dispatchers.IO) { fileDuration(item.audioUri) }
 
     override suspend fun trackDurations(folder: StoryItem): Map<String, Long> {
+        // Une aventure n'a pas de durée totale : aucun parcours n'écoute tous ses chapitres.
+        val adventure = withContext(Dispatchers.IO) {
+            try {
+                isAdventure(children(DocumentsContract.getDocumentId(Uri.parse(folder.id))))
+            } catch (e: RuntimeException) {
+                false
+            }
+        }
+        if (adventure) return emptyMap()
         val ids = trackIds(folder)
         return withContext(Dispatchers.IO) { ids.mapNotNull { id -> fileDuration(id)?.let { id to it } }.toMap() }
     }

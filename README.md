@@ -36,10 +36,50 @@ Documents/aroli/
     └── 02 - Retour.mp3
 ```
 
-- Audio : `mp3`, `ogg`, `m4a`, `m4b`, `wav`. Images : `jpg`, `jpeg`, `png`.
+- Audio : `mp3`, `ogg`, `m4a`, `m4b`, `wav`. Images : `jpg`, `jpeg`, `png`, `webp`.
 - Les chapitres se suivent dans l'ordre des noms.
 
 Pour trouver des livres audio en français : [litteratureaudio.com](https://www.litteratureaudio.com/). Vérifier les conditions d'usage de chaque enregistrement avant de le copier dans le dossier.
+
+### Les histoires à choix
+
+Un dossier qui contient un fichier `choices.json` devient une aventure : à la fin de certains chapitres, l'enfant choisit la suite à l'écran. S'il s'arrête, l'histoire reprend là où il en était.
+
+```
+Un livre à choix/
+├── choices.json
+├── cover.jpg              (facultatif)
+└── chapters/
+    ├── depart.mp3
+    ├── escalier.mp3
+    ├── sommet.mp3
+    └── grotte.mp3
+```
+
+```json
+{
+  "titre": "Le phare",
+  "start": "depart",
+  "liens": { "escalier": "sommet" },
+  "choix": [
+    {
+      "apres": "depart",
+      "invite": "Par où passer ?",
+      "options": [
+        { "libelle": "Monter", "destination": "escalier" },
+        { "libelle": "Descendre", "destination": "grotte" }
+      ]
+    }
+  ],
+  "fins": { "sommet": "La grande lumière", "grotte": "Le trésor" }
+}
+```
+
+- `start` : le premier chapitre. `titre` : facultatif, sinon le nom du dossier.
+- Chaque chapitre figure une seule fois, dans `liens` (la suite s'enchaîne seule), `choix` (1 à 4 options) ou `fins`.
+- Un chapitre porte le nom de son fichier, sans `.mp3` : lettres sans accent, chiffres, `-` et `_`. Dans `chapters/`, seul le `mp3` est lu.
+- Le fichier pèse 64 Ko au plus. S'il est incohérent (chapitre inconnu, liens qui tournent en rond), l'histoire ne se lance pas.
+- Ces dossiers se copient à la main dans le téléphone : la bibliothèque en ligne ne sait pas encore les télécharger.
 
 ## La bibliothèque en ligne
 

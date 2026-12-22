@@ -237,7 +237,8 @@ internal fun StoryStrip(
                             val heard = story.episodeIds?.count { it in readIds }
                             val done = when {
                                 heard != null -> heard > 0 && heard == story.episodeIds.size
-                                story.isFolder -> listened != null && listened == story.durationSeconds
+                                // Sans durées (aventure), la coche vient d'une fin atteinte.
+                                story.isFolder -> if (listened != null) listened == story.durationSeconds else story.id in readIds
                                 else -> story.id in readIds
                             }
                             if (done) {

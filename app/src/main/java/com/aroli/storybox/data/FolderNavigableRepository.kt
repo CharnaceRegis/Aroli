@@ -15,4 +15,7 @@ interface FolderNavigableRepository {
 
     /** Durée en secondes de chaque piste lisible de [folder] ; vide pour ce qui n'a pas de temps total. */
     suspend fun trackDurations(folder: StoryItem): Map<String, Long> = emptyMap()
+
+    /** L'aventure que contient [folder] ; null pour un dossier ordinaire. */
+    suspend fun adventure(folder: StoryItem): LoadedAdventure? = null
 }

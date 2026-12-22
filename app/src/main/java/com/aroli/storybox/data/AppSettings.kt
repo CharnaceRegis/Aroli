@@ -132,6 +132,7 @@ class AppSettings(private val context: Context) {
         context.dataStore.edit { prefs ->
             trackIds.forEach { prefs.remove(longPreferencesKey("position_$it")) }
             prefs.remove(stringPreferencesKey("bookmark_$folderId"))
+            prefs.remove(stringPreferencesKey("path_$folderId"))
             prefs[Keys.READ_CHAPTERS] = prefs[Keys.READ_CHAPTERS].orEmpty() - trackIds.toSet() - folderId
         }
     }
@@ -144,6 +145,17 @@ class AppSettings(private val context: Context) {
         context.dataStore.edit {
             val key = stringPreferencesKey("bookmark_$bookId")
             if (chapterId != null) it[key] = chapterId else it.remove(key)
+        }
+    }
+
+    /** Parcours suivi dans une aventure, voir [AdventureProgress.encode]. */
+    suspend fun adventurePath(bookId: String): String? =
+        context.dataStore.data.first()[stringPreferencesKey("path_$bookId")]
+
+    suspend fun setAdventurePath(bookId: String, path: String?) {
+        context.dataStore.edit {
+            val key = stringPreferencesKey("path_$bookId")
+            if (path != null) it[key] = path else it.remove(key)
         }
     }
 

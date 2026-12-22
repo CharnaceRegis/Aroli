@@ -26,6 +26,7 @@ import com.aroli.storybox.data.presentationVisible
 import com.aroli.storybox.data.refreshPodcastFeeds
 import com.aroli.storybox.data.removableFolder
 import com.aroli.storybox.player.PlayerViewModel
+import com.aroli.storybox.ui.AdventureScreen
 import com.aroli.storybox.ui.LibraryScreen
 import com.aroli.storybox.ui.LoadingScreen
 import com.aroli.storybox.ui.NightModeScreen
@@ -133,8 +134,8 @@ fun AroliApp(
 
     // Un nouveau flux ou un livre emprunté recharge la liste, mais pas depuis un livre : le
     // rechargement ramène à l'accueil. Dans la bibliothèque il passe inaperçu.
-    LaunchedEffect(newFeedPending, uiState.canNavigateBack) {
-        if (newFeedPending && !uiState.canNavigateBack) {
+    LaunchedEffect(newFeedPending, uiState.canNavigateBack, uiState.adventure == null) {
+        if (newFeedPending && !uiState.canNavigateBack && uiState.adventure == null) {
             newFeedPending = false
             forceReloadKey += 1
         }
@@ -266,6 +267,31 @@ fun AroliApp(
                     activity.lifecycleScope.launch { appSettings.setShowPresentation(false) }
                 },
             )
+        } else if (uiState.adventure != null && blocked == false) {
+            uiState.adventure?.let { adventure ->
+                AdventureScreen(
+                    state = adventure,
+                    isPlaying = uiState.isPlaying,
+                    isBuffering = uiState.isBuffering,
+                    onToggle = {
+                        onInteraction()
+                        playerViewModel.toggleAdventure()
+                    },
+                    onChoose = { option ->
+                        onInteraction()
+                        playerViewModel.choose(option)
+                    },
+                    onRestart = {
+                        onInteraction()
+                        playerViewModel.restartAdventure()
+                    },
+                    onClose = {
+                        onInteraction()
+                        playerViewModel.closeAdventure()
+                    },
+                    onOpenParentMenu = { showCodeDialog = true },
+                )
+            }
         } else if (!uiState.isLoading && blocked == false) {
             // Composé sous l'ouverture dès que la liste est là : les couvertures se chargent
             // et le fondu ne démarre pas sur un écran encore à dessiner.
