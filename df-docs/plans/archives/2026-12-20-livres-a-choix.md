@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: implemented
 sensible: oui
 assignee: CharnaceRegis
 feature: livres-a-choix
