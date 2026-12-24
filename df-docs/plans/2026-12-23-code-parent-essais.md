@@ -70,12 +70,12 @@ Après 3 codes faux, le dialogue du code parent impose une attente qui grandit �
 - Un échec efface la saisie (le compteur avance à chaque « Valider » refusé, pas à chaque chiffre).
 
 **Acceptance criteria** :
-- [ ] Sur « Locked », l’appelant ne touche pas à l’état : un code juste pendant l’attente ne remet pas le compteur à zéro (I2) → manuel : pas de test de rendu ; `check` ne rend qu’un `CodeResult`, l’appelant seul modifie l’état
-- [ ] Le dialogue n'appelle plus `BACKUP_PARENT_CODE` directement ; seul `ParentCode.kt` le lit → unit : `git grep -n BACKUP_PARENT_CODE -- app/src/main` ne liste que `AppSettings.kt` et `ParentCode.kt`
-- [ ] Sur la boîte : 3 codes faux affichent « Code incorrect », le 4ᵉ bloque la saisie avec un compte à rebours de 0:30 qui descend → manuel : pas de test de rendu dans le projet (`df-docs/tests.md`)
-- [ ] Fermer puis rouvrir le dialogue pendant l'attente garde le compte à rebours → manuel : idem
-- [ ] À la fin de l'attente, le bon code ouvre les réglages, et un nouvel échec relance une attente de 1:00 → manuel : idem
-- [ ] Après une réussite, 3 nouveaux échecs ne bloquent pas → manuel : idem
+- [x] Sur « Locked », l’appelant ne touche pas à l’état : un code juste pendant l’attente ne remet pas le compteur à zéro (I2) → manuel : pas de test de rendu ; `check` ne rend qu’un `CodeResult`, l’appelant seul modifie l’état
+- [x] Le dialogue n'appelle plus `BACKUP_PARENT_CODE` directement ; seul `ParentCode.kt` le lit → unit : `git grep -n BACKUP_PARENT_CODE -- app/src/main` ne liste que `AppSettings.kt` et `ParentCode.kt`
+- [x] Sur la boîte : 3 codes faux affichent « Code incorrect », le 4ᵉ bloque la saisie avec un compte à rebours de 0:30 qui descend → manuel : pas de test de rendu dans le projet (`df-docs/tests.md`)
+- [x] Fermer puis rouvrir le dialogue pendant l'attente garde le compte à rebours → manuel : idem
+- [x] À la fin de l'attente, le bon code ouvre les réglages, et un nouvel échec relance une attente de 1:00 → manuel : idem
+- [x] Après une réussite, 3 nouveaux échecs ne bloquent pas → manuel : idem
 
 **Done quand** : critères cochés sur la boîte, `testDebugUnitTest` et `lintDebug` verts.
 
