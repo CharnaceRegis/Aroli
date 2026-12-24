@@ -2,7 +2,7 @@
 assignee: CRegis
 created: 2026-12-23
 sensible: oui
-status: in-progress
+status: implemented
 feature: reglages-parents
 spec: —
 adr: —
@@ -115,3 +115,11 @@ Après 3 codes faux, le dialogue du code parent impose une attente qui grandit �
 - **Le code de secours subit aussi l'attente** : *Pourquoi* : voir Risques.
 - **Invariants (cadrage du security-reviewer)** : I1, les réglages ne s'ouvrent que sur `check(...) == Accepted`, avec une horloge lue au clic ; I2, un code juste pendant l'attente ne remet pas le compteur à zéro ; I3, `lockedUntil` ne décroît jamais sur un échec ; I4, `remainingMs` ne dépasse jamais 5 min (un reste plus grand est périmé et vaut 0) ; I5, le code de secours n'apparaît ni dans les logs ni à l'écran.
 - **Un seul chemin vers les réglages** : vérifié, `showSettings = true` n'existe qu'au succès du dialogue (`AroliApp.kt:344`) ; les trois ouvertures (l. 216, 292, 307) passent par `showCodeDialog`. Rien d'autre à verrouiller.
+
+## Rétrospective
+
+- Phase 1 : 7 tests verts, et 4 mutations des gardes font chacune rougir un test. Agent vierge : pass.
+- Phase 2 : les 6 critères sont vérifiés sur l'émulateur, pas encore sur la boîte. Agent vierge : pass avec réserves 🟡. `/df-review` : approve. `/df-review-securite` : ✅ RAS.
+- Un reste d'attente > 5 min vaut 0 (état périmé après redémarrage). Un simple plafond aurait affiché 5:00 pendant des heures.
+- Un seul rappel `onAttempts(CodeAttempts)` remplace `onFailure`/`onSuccess` : l'état passe d'un bloc.
+- Le compte à rebours s'affiche à 0:29 au lieu de 0:30, à cause du temps de la capture : l'attente réelle n'est pas raccourcie.
