@@ -213,7 +213,7 @@ private fun PodcastCard(
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
         )
         if (entry.downloadedBytes > 0) {
-            TextButton(onClick = onFree, contentPadding = PaddingValues(horizontal = 8.dp), modifier = Modifier.fillMaxWidth().height(36.dp)) {
+            TextButton(onClick = onFree, contentPadding = PaddingValues(horizontal = 8.dp), modifier = Modifier.fillMaxWidth().height(48.dp)) {
                 Text("Libérer ${Formatter.formatShortFileSize(LocalContext.current, entry.downloadedBytes)}", maxLines = 1)
             }
         }
