@@ -21,6 +21,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.aroli.storybox.data.AppSettings
+import com.aroli.storybox.data.CodeAttempts
 import com.aroli.storybox.data.presentationItems
 import com.aroli.storybox.data.presentationVisible
 import com.aroli.storybox.data.refreshPodcastFeeds
@@ -67,6 +68,9 @@ fun AroliApp(
 
     var showSettings by remember { mutableStateOf(false) }
     var showCodeDialog by remember { mutableStateOf(false) }
+    // Hors du dialogue : le fermer puis le rouvrir ne remet pas l'attente à zéro.
+    var codeFailures by rememberSaveable { mutableStateOf(0) }
+    var codeLockedUntil by rememberSaveable { mutableStateOf(0L) }
     var showLibrary by remember { mutableStateOf(false) }
     var showInfo by remember { mutableStateOf(false) }
     var forceReloadKey by remember { mutableStateOf(0) }
@@ -338,6 +342,11 @@ fun AroliApp(
             ParentCodeDialog(
                 expectedCode = settings.parentCode,
                 appVersion = VersionInfo.getAppVersion(activity),
+                attempts = CodeAttempts(codeFailures, codeLockedUntil),
+                onAttempts = {
+                    codeFailures = it.failures
+                    codeLockedUntil = it.lockedUntil
+                },
                 onSuccess = {
                     onInteraction()
                     showCodeDialog = false
