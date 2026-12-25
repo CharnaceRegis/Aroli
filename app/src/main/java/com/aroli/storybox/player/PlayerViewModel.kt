@@ -33,6 +33,7 @@ import com.aroli.storybox.data.nearEnd
 import com.aroli.storybox.data.positionToKeep
 import com.aroli.storybox.data.remainingMinutes
 import com.aroli.storybox.data.isQuotaReached
+import com.aroli.storybox.data.limitToday
 import com.aroli.storybox.data.listenedToday
 import com.aroli.storybox.data.StoryRepository
 import com.aroli.storybox.data.FolderNavigableRepository
@@ -143,7 +144,15 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     val listenedMs: StateFlow<Long> = combine(settings.listening, clock) { (date, ms), now -> listenedToday(date, ms, now.toLocalDate().toString()) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, 0L)
 
-    private val quotaReached = combine(settings.dailyLimitMinutes, settings.listening, clock) { limit, (date, ms), now ->
+    // Flow froid, sans valeur initiale : blocked reste null tant que les réglages ne sont pas lus.
+    private val limitTodayFlow = combine(settings.dailyLimitMinutes, settings.bonus, clock) { limit, (date, bonus), now ->
+        limitToday(limit, date, bonus, now.toLocalDate().toString())
+    }
+
+    /** Limite du jour, bonus compris, pour l'écran parent. */
+    val limitTodayMinutes: StateFlow<Int> = limitTodayFlow.stateIn(viewModelScope, SharingStarted.Eagerly, 0)
+
+    private val quotaReached = combine(limitTodayFlow, settings.listening, clock) { limit, (date, ms), now ->
         isQuotaReached(limit, listenedToday(date, ms, now.toLocalDate().toString()))
     }
 
@@ -186,7 +195,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
 
     /** Minutes avant le blocage, pour prévenir l'enfant. Null si rien ne limite. */
     val remaining: StateFlow<Long?> = combine(
-        settings.dailyLimitMinutes, listenedMs, settings.listeningHours, clock,
+        limitTodayFlow, listenedMs, settings.listeningHours, clock,
     ) { limit, listened, hours, now -> remainingMinutes(limit, listened, hours.msUntilEnd(now)) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 

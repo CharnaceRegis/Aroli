@@ -24,6 +24,10 @@ fun positionToKeep(positionMs: Long, durationMs: Long): Long =
 fun listenedToday(storedDate: String?, storedMs: Long, today: String): Long =
     if (storedDate == today) storedMs else 0L
 
+/** Limite du jour : la limite réglée plus le bonus donné aujourd'hui. Sans limite, le bonus ne compte pas. */
+fun limitToday(limitMinutes: Int, bonusDate: String?, bonusMinutes: Int, today: String): Int =
+    if (limitMinutes > 0 && bonusDate == today) limitMinutes + bonusMinutes else limitMinutes
+
 /** Une limite à 0 signifie illimité. */
 fun isQuotaReached(limitMinutes: Int, listenedMs: Long): Boolean =
     limitMinutes > 0 && listenedMs >= limitMinutes * 60_000L

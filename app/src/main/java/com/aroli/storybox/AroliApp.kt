@@ -63,6 +63,7 @@ fun AroliApp(
     val readChapters by appSettings.readChapters.collectAsStateWithLifecycle(emptySet())
     val positions by appSettings.positions.collectAsStateWithLifecycle(emptyMap())
     val listenedMs by playerViewModel.listenedMs.collectAsStateWithLifecycle()
+    val limitTodayMinutes by playerViewModel.limitTodayMinutes.collectAsStateWithLifecycle()
     val remaining by playerViewModel.remaining.collectAsStateWithLifecycle()
     val library by libraryViewModel.state.collectAsStateWithLifecycle()
 
@@ -206,6 +207,7 @@ fun AroliApp(
                 appSettings = appSettings,
                 settings = settings,
                 listenedMs = listenedMs,
+                limitTodayMinutes = limitTodayMinutes,
                 onPickFolder = onPickFolder,
                 onClose = {
                     showSettings = false

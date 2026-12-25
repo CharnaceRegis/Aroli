@@ -18,6 +18,15 @@ class ListeningQuotaTest {
 
 
     @Test
+    fun `le bonus du jour s'ajoute a la limite, celui d'un autre jour non`() {
+        assertEquals(75, limitToday(60, "2026-12-25", 15, "2026-12-25"))
+        assertEquals(60, limitToday(60, "2026-12-24", 15, "2026-12-25"))
+        assertEquals(60, limitToday(60, null, 0, "2026-12-25"))
+        // Sans limite, un bonus ne crée pas de limite.
+        assertEquals(0, limitToday(0, "2026-12-25", 15, "2026-12-25"))
+    }
+
+    @Test
     fun `le temps d'un autre jour ne compte pas`() {
         assertEquals(5_000L, listenedToday("2026-12-10", 5_000L, "2026-12-10"))
         assertEquals(0L, listenedToday("2026-12-09", 5_000L, "2026-12-10"))

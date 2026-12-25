@@ -44,6 +44,8 @@ class AppSettings(private val context: Context) {
         val DAILY_LIMIT_MINUTES = intPreferencesKey("daily_limit_minutes")  // 0 = unlimited
         val LISTENED_DATE = stringPreferencesKey("listened_date")
         val LISTENED_MS = longPreferencesKey("listened_ms")
+        val BONUS_DATE = stringPreferencesKey("bonus_date")
+        val BONUS_MINUTES = intPreferencesKey("bonus_minutes")  // Ajouté à la limite le jour BONUS_DATE
         val HIDDEN_PODCASTS = stringSetPreferencesKey("hidden_podcasts")  // Lu une fois, pour la migration vers BORROWED_PODCASTS
         val BORROWED_PODCASTS = stringSetPreferencesKey("borrowed_podcasts")  // Adresses ; absent : pas encore migré
         val CONTENT_FILTER = stringPreferencesKey("content_filter")  // Absent : tout afficher
@@ -101,6 +103,9 @@ class AppSettings(private val context: Context) {
 
     /** Date et temps écouté, tels qu'enregistrés : à lire avec [listenedToday]. */
     val listening: Flow<Pair<String?, Long>> = context.dataStore.data.map { it[Keys.LISTENED_DATE] to (it[Keys.LISTENED_MS] ?: 0L) }
+
+    /** Date et minutes de bonus, telles qu'enregistrées : à lire avec [limitToday]. */
+    val bonus: Flow<Pair<String?, Int>> = context.dataStore.data.map { it[Keys.BONUS_DATE] to (it[Keys.BONUS_MINUTES] ?: 0) }
 
     suspend fun setDailyLimitMinutes(minutes: Int) {
         context.dataStore.edit { it[Keys.DAILY_LIMIT_MINUTES] = minutes }
@@ -162,6 +167,22 @@ class AppSettings(private val context: Context) {
     suspend fun addListening(today: String, ms: Long) {
         context.dataStore.edit {
             it[Keys.LISTENED_MS] = listenedToday(it[Keys.LISTENED_DATE], it[Keys.LISTENED_MS] ?: 0L, today) + ms
+            it[Keys.LISTENED_DATE] = today
+        }
+    }
+
+    /** Ajoute des minutes à la limite d'aujourd'hui seulement : le bonus d'un autre jour repart de zéro. */
+    suspend fun addBonus(today: String, minutes: Int) {
+        context.dataStore.edit {
+            val current = if (it[Keys.BONUS_DATE] == today) it[Keys.BONUS_MINUTES] ?: 0 else 0
+            it[Keys.BONUS_MINUTES] = current + minutes
+            it[Keys.BONUS_DATE] = today
+        }
+    }
+
+    suspend fun resetListening(today: String) {
+        context.dataStore.edit {
+            it[Keys.LISTENED_MS] = 0L
             it[Keys.LISTENED_DATE] = today
         }
     }
