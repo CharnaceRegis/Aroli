@@ -1,6 +1,9 @@
 package com.aroli.storybox.ui
 
 import android.text.format.DateUtils
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearEasing
@@ -36,10 +39,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.font.FontWeight
@@ -66,6 +71,7 @@ import com.aroli.storybox.data.ContentFilter
 import com.aroli.storybox.data.StoryItem
 import com.aroli.storybox.data.listenedSeconds
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlin.random.Random
 
 private val CardWidth = 140.dp
@@ -130,10 +136,23 @@ internal fun StoryStrip(
     }
     // Le chapitre suivant démarre seul : la bande le suit s'il sort de l'écran.
     LaunchedEffect(currentIndex) {
-        // -1 : le filtre cache l'élément en cours.
-        if (currentIndex >= 0 && listState.layoutInfo.visibleItemsInfo.isNotEmpty() && listState.layoutInfo.visibleItemsInfo.none { it.index == currentIndex }) {
+        if (isCurrentOffScreen(currentIndex, listState.layoutInfo.visibleItemsInfo.map { it.index })) {
             listState.animateScrollToItem(currentIndex, centering)
         }
+    }
+    // Dans une longue bande, l'enfant perd de vue ce qu'il écoute : sa pochette le ramène dessus.
+    val currentStory = stories.getOrNull(currentIndex)
+    val showJump by remember(currentIndex) {
+        derivedStateOf { isCurrentOffScreen(currentIndex, listState.layoutInfo.visibleItemsInfo.map { it.index }) }
+    }
+    val scope = rememberCoroutineScope()
+    val jumpButton: @Composable () -> Unit = {
+        if (currentStory != null) JumpToCurrent(
+            story = currentStory,
+            visible = showJump,
+            onClick = { scope.launch { listState.animateScrollToItem(currentIndex, centering) } },
+            modifier = Modifier.offset(x = (-110).dp),
+        )
     }
 
     val pop = remember { Animatable(if (revealed) POP_TOTAL_MILLIS.toFloat() else 0f) }
@@ -322,6 +341,7 @@ internal fun StoryStrip(
                     contentDescription = "Chercher",
                     modifier = Modifier.offset(x = 110.dp).size(72.dp).clip(CircleShape).clickable { searching = true },
                 )
+                jumpButton()
             }
         } else if (onOpenLibrary != null) {
             // À la racine, la place de la flèche sert à la bibliothèque.
@@ -331,10 +351,31 @@ internal fun StoryStrip(
                     contentDescription = "Bibliothèque",
                     modifier = Modifier.size(72.dp).clip(CircleShape).clickable(onClick = onOpenLibrary),
                 )
+                jumpButton()
             }
         } else {
             // Place de la flèche réservée : les vignettes restent à la même hauteur d'un niveau à l'autre.
-            Spacer(Modifier.height(72.dp))
+            Box(modifier = Modifier.fillMaxWidth().height(72.dp), contentAlignment = Alignment.Center) { jumpButton() }
+        }
+    }
+}
+
+/** Pochette ronde de l'histoire en cours, à gauche du bouton du milieu, tant qu'elle est hors de l'écran. */
+@Composable
+private fun JumpToCurrent(story: StoryItem, visible: Boolean, onClick: () -> Unit, modifier: Modifier) {
+    AnimatedVisibility(visible = visible, enter = fadeIn(), exit = fadeOut(), modifier = modifier) {
+        Box(
+            modifier = Modifier.size(72.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant)
+                .clickable(onClick = onClick)
+                .semantics { contentDescription = "Revenir à l'histoire en cours" },
+            contentAlignment = Alignment.Center,
+        ) {
+            if (story.imageUri != null) {
+                AsyncImage(model = story.imageUri, contentDescription = null, modifier = Modifier.fillMaxSize())
+            } else {
+                // Sans image : la première lettre du titre, comme sur la carte.
+                Text(text = story.title.take(1).uppercase(), style = MaterialTheme.typography.headlineMedium)
+            }
         }
     }
 }
