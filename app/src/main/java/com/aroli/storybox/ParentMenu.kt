@@ -8,6 +8,7 @@ import com.aroli.storybox.data.checkLibraryAccount
 import com.aroli.storybox.data.listLibrary
 import com.aroli.storybox.ui.ParentSettingsScreen
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 
 /** Branche l'écran du menu parent sur les réglages et le kiosque. */
 @Composable
@@ -16,6 +17,7 @@ fun ParentMenu(
     appSettings: AppSettings,
     settings: CurrentSettings,
     listenedMs: Long,
+    limitTodayMinutes: Int,
     onPickFolder: () -> Unit,
     onClose: () -> Unit,
 ) {
@@ -32,6 +34,9 @@ fun ParentMenu(
         dailyLimitMinutes = settings.dailyLimitMinutes,
         onDailyLimitChange = { save { setDailyLimitMinutes(it) } },
         listenedSeconds = (listenedMs / 1000).toInt(),
+        limitTodayMinutes = limitTodayMinutes,
+        onAddBonus = { save { addBonus(LocalDate.now().toString(), it) } },
+        onResetListening = { save { resetListening(LocalDate.now().toString()) } },
         listeningHours = settings.listeningHours,
         onListeningHoursChange = { save { setListeningHours(it) } },
         showTimeDisplay = settings.showTimeDisplay,

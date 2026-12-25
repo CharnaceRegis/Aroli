@@ -77,6 +77,9 @@ fun ParentSettingsScreen(
     dailyLimitMinutes: Int,
     onDailyLimitChange: (Int) -> Unit,
     listenedSeconds: Int,
+    limitTodayMinutes: Int,
+    onAddBonus: (Int) -> Unit,
+    onResetListening: () -> Unit,
     listeningHours: ListeningHours?,
     onListeningHoursChange: (ListeningHours) -> Unit,
     showTimeDisplay: Boolean,
@@ -235,13 +238,29 @@ fun ParentSettingsScreen(
 
             // Durée d'écoute par jour
             SettingsCard {
-                SettingTitle(R.drawable.ic_set_hourglass, "Durée d'écoute par jour", detail = "aujourd'hui : ${mmss(listenedSeconds)}" + if (dailyLimitMinutes > 0) "/${mmss(dailyLimitMinutes * 60)}" else "")
+                SettingTitle(R.drawable.ic_set_hourglass, "Durée d'écoute par jour", detail = "aujourd'hui : ${mmss(listenedSeconds)}" + if (limitTodayMinutes > 0) "/${mmss(limitTodayMinutes * 60)}" else "")
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     for ((minutes, label) in listOf(0 to "Sans limite", 30 to "30 min", 45 to "45 min", 60 to "1 h", 120 to "2 h")) {
                         GradientChip(label, selected = dailyLimitMinutes == minutes) { onDailyLimitChange(minutes) }
+                    }
+                }
+                // Bonus pour aujourd'hui seulement (le réglage ne bouge pas) ; rien à remettre à zéro à 00:00.
+                if (dailyLimitMinutes > 0 || listenedSeconds > 0) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        if (dailyLimitMinutes > 0) {
+                            for (minutes in listOf(15, 30)) {
+                                GradientChip("+$minutes min", selected = false) { onAddBonus(minutes) }
+                            }
+                        }
+                        if (listenedSeconds > 0) {
+                            GradientChip("Remettre à zéro", selected = false, onClick = onResetListening)
+                        }
                     }
                 }
             }
